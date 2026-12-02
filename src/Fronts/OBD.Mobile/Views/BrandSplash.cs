@@ -26,11 +26,15 @@ public static partial class BrandSplash
     /// <summary>From the first frame of the splash to the moment it goes, when the app is ready by then.</summary>
     public static readonly TimeSpan Duration = TimeSpan.FromSeconds(5);
 
-    // Set the first time the user skips the splash, kept across launches: the next launches only cover the loading
+    /// <summary>The time of the splash once the user has skipped it at an earlier launch (<see cref="IsShort"/>):
+    /// longer only while the app really loads.</summary>
+    public static readonly TimeSpan ShortDuration = TimeSpan.FromSeconds(2);
+
+    // Set the first time the user skips the splash, kept across launches: the next launches last 2 seconds
     private const string SkippedKey = "BrandSplash.Skipped";
 
-    /// <summary>True once the user has skipped the splash at an earlier launch: it then shows still, with no entrance
-    /// and no 5 seconds, only while the app loads.</summary>
+    /// <summary>True once the user has skipped the splash at an earlier launch: it then lasts
+    /// <see cref="ShortDuration"/>, or as long as the app takes to load.</summary>
     public static bool IsShort
     {
         get
@@ -47,7 +51,7 @@ public static partial class BrandSplash
         }
     }
 
-    /// <summary>The user skipped the splash: the next launches keep it to the loading of the app.</summary>
+    /// <summary>The user skipped the splash: the next launches keep it to 2 seconds, or to the loading of the app.</summary>
     internal static void RememberSkip()
     {
         try
