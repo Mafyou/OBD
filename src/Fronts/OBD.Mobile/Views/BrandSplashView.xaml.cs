@@ -13,8 +13,8 @@ public partial class BrandSplashView : ContentView
     private readonly CancellationTokenSource _skip = new();
     private readonly Func<Task> _whenAppReady;
 
-    // The user skipped the splash at an earlier launch: no entrance, no 5 seconds, only the loading
-    private readonly bool _short = BrandSplash.IsShort;
+    // 5 seconds, or 2 once the user has skipped the splash at an earlier launch; longer only while the app loads
+    private readonly TimeSpan _duration = BrandSplash.IsShort ? BrandSplash.ShortDuration : BrandSplash.Duration;
 
     private bool _started;
     private bool _closed;
@@ -147,38 +147,15 @@ public partial class BrandSplashView : ContentView
     {
         if (_started) return;
         _started = true;
-
-        if (_short)
-        {
-            // The titles and the signature in place at once, without the line or "Skip"
-            Titles.Opacity = 1;
-            Titles.TranslationY = 0;
-            NameFrame.Scale = 1;
-            Signature.Opacity = 1;
-            Progress.IsVisible = false;
-            SkipButton.IsVisible = false;
-
-            try
-            {
-                await _whenAppReady();
-            }
-            catch (Exception exception)
-            {
-                BrandSplash.Warn(exception, "Could not tell whether the app was ready");
-            }
-
-            await CloseAsync();
-            return;
-        }
         var start = System.Diagnostics.Stopwatch.GetTimestamp();
 
         try
         {
-            _ = Progress.ScaleXToAsync(1, (uint)BrandSplash.Duration.TotalMilliseconds, Easing.Linear);
+            _ = Progress.ScaleXToAsync(1, (uint)_duration.TotalMilliseconds, Easing.Linear);
             _ = SkipButton.FadeToAsync(1, 400);
             await PlayEntranceAsync(_skip.Token);
 
-            var left = BrandSplash.Duration - System.Diagnostics.Stopwatch.GetElapsedTime(start);
+            var left = _duration - System.Diagnostics.Stopwatch.GetElapsedTime(start);
             if (left > TimeSpan.Zero) await Task.Delay(left, _skip.Token);
         }
         catch (System.OperationCanceledException)
