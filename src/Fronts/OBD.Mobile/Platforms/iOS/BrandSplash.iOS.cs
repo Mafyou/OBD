@@ -37,4 +37,7 @@ public static partial class BrandSplash
             view.RemoveFromSuperview();
         };
     }
+
+    /// <summary>An iPhone has no split screen.</summary>
+    private static partial bool IsSplitScreen(Window window) => false;
 }
