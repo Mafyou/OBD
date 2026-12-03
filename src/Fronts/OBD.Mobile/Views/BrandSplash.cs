@@ -2,7 +2,8 @@ namespace OBD.Mobile.Views;
 
 /// <summary>
 /// The launch splash, the same in every Mafyou IT app: the name of the app and its signature, "by Mafyou", for at least 5 seconds, which
-/// "Skip", a tap anywhere or Back cut short. It is laid over the whole window, above the app's first page, as soon as
+/// "Skip", a tap anywhere or Back cut short. Once skipped, it is no longer shown, but over the loading of an app that
+/// loads its first page (<see cref="IsShort"/>). It is laid over the whole window, above the app's first page, as soon as
 /// the window exists: the app loads underneath meanwhile and its navigation is left as it is (a notification opens its
 /// page under the splash). The splash is the time the app loads in: it only goes, at the end of its time or on a skip,
 /// once the app's first page is on display and laid out, and once what the app holds it for (<see cref="HoldUntil"/>)
@@ -23,18 +24,16 @@ namespace OBD.Mobile.Views;
 /// </example>
 public static partial class BrandSplash
 {
-    /// <summary>From the first frame of the splash to the moment it goes, when the app is ready by then.</summary>
+    /// <summary>From the first frame of the splash to the moment it goes, when the app is ready by then. Only until
+    /// the user skips it once (<see cref="IsShort"/>).</summary>
     public static readonly TimeSpan Duration = TimeSpan.FromSeconds(5);
 
-    /// <summary>The time of the splash once the user has skipped it at an earlier launch (<see cref="IsShort"/>):
-    /// longer only while the app really loads.</summary>
-    public static readonly TimeSpan ShortDuration = TimeSpan.FromSeconds(2);
-
-    // Set the first time the user skips the splash, kept across launches: the next launches last 2 seconds
+    // Set the first time the user skips the splash, kept across launches
     private const string SkippedKey = "BrandSplash.Skipped";
 
-    /// <summary>True once the user has skipped the splash at an earlier launch: it then lasts
-    /// <see cref="ShortDuration"/>, or as long as the app takes to load.</summary>
+    /// <summary>True once the user has skipped the splash at an earlier launch: from then on the app opens without it,
+    /// unless it loads what its first page shows; the splash then covers that loading only, still, and goes once the
+    /// app is ready.</summary>
     public static bool IsShort
     {
         get
@@ -51,7 +50,7 @@ public static partial class BrandSplash
         }
     }
 
-    /// <summary>The user skipped the splash: the next launches keep it to 2 seconds, or to the loading of the app.</summary>
+    /// <summary>The user skipped the splash: the next launches open without it, or with it over the loading of the app only.</summary>
     internal static void RememberSkip()
     {
         try
@@ -100,15 +99,18 @@ public static partial class BrandSplash
     /// <param name="lead">A line above the name, for an app that frames it with a phrase.</param>
     /// <param name="tagline">A line under the name, for an app that frames it with a phrase.</param>
     /// <param name="nameFont">The font the app writes its name in, as it does in its own pages.</param>
+    /// <param name="loadsAtStart">True when the first page loads what it shows (<see cref="HoldUntil"/>): once the
+    /// user has skipped the splash (<see cref="IsShort"/>), it still covers that loading. Otherwise the app then opens
+    /// without the splash.</param>
     public static void ShowOver<TFirstPage>(Window window, string appName, string? lead = null, string? tagline = null,
-        string? nameFont = null)
+        string? nameFont = null, bool loadsAtStart = false)
         where TFirstPage : Page =>
-        ShowOver(window, appName, lead, tagline, nameFont, static page => page is TFirstPage);
+        ShowOver(window, appName, lead, tagline, nameFont, loadsAtStart, static page => page is TFirstPage);
 
     /// <summary>As <see cref="ShowOver{TFirstPage}"/>, the splash staying until whatever page is on display is laid out.</summary>
     public static void ShowOver(Window window, string appName, string? lead = null, string? tagline = null,
-        string? nameFont = null) =>
-        ShowOver(window, appName, lead, tagline, nameFont, static _ => true);
+        string? nameFont = null, bool loadsAtStart = false) =>
+        ShowOver(window, appName, lead, tagline, nameFont, loadsAtStart, static _ => true);
 
     /// <summary>
     /// Keeps the splash on display until <paramref name="loading"/> has completed (failed or not), within
@@ -162,9 +164,17 @@ public static partial class BrandSplash
     }
 
     private static void ShowOver(Window window, string appName, string? lead, string? tagline, string? nameFont,
-        Func<Page, bool> isFirstPage)
+        bool loadsAtStart, Func<Page, bool> isFirstPage)
     {
         if (_shown) return;
+
+        // Skipped at an earlier launch, and nothing to load: the app shows at once, without the splash
+        if (IsShort && !loadsAtStart)
+        {
+            _shown = true;
+            return;
+        }
+
         _requested = true;
 
         // From now on, what the app opens waits for the splash: its first page may start before the window exists
