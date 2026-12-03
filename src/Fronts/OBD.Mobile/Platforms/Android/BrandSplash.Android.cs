@@ -37,4 +37,10 @@ public static partial class BrandSplash
     {
         public override void HandleOnBackPressed() => splash.Skip();
     }
+
+    /// <summary>Opened beside another app, in split screen (or in a free-form window): the activity is in multi-window
+    /// mode.</summary>
+    private static partial bool IsSplitScreen(Window window) =>
+        OperatingSystem.IsAndroidVersionAtLeast(24)
+        && window.Handler?.PlatformView is global::Android.App.Activity { IsInMultiWindowMode: true };
 }
