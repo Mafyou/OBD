@@ -6,6 +6,8 @@ namespace OBD.Mobile.Views;
 /// ready underneath, it slides up off the screen, uncovering the app from the bottom up, and raises
 /// <see cref="Closed"/>. It has the same layout in every app, in the colours of
 /// this one (its Colors.xaml). <see cref="Skip"/> ("Skip", a tap anywhere, Back) cuts the 5 seconds short; never the loading of the app.
+/// Once the user has skipped it, it only covers the loading of the app's first page: still, without its line nor
+/// "Skip", gone as soon as the app is ready (<see cref="BrandSplash.IsShort"/>).
 /// </summary>
 public partial class BrandSplashView : ContentView
 {
@@ -13,8 +15,8 @@ public partial class BrandSplashView : ContentView
     private readonly CancellationTokenSource _skip = new();
     private readonly Func<Task> _whenAppReady;
 
-    // 5 seconds, or 2 once the user has skipped the splash at an earlier launch; longer only while the app loads
-    private readonly TimeSpan _duration = BrandSplash.IsShort ? BrandSplash.ShortDuration : BrandSplash.Duration;
+    // Skipped at an earlier launch: the splash only covers the loading of the app
+    private readonly bool _loadingOnly = BrandSplash.IsShort;
 
     private bool _started;
     private bool _closed;
@@ -149,13 +151,21 @@ public partial class BrandSplashView : ContentView
         _started = true;
         var start = System.Diagnostics.Stopwatch.GetTimestamp();
 
+        if (_loadingOnly)
+        {
+            ShowStill();
+            await WaitForAppAsync();
+            await CloseAsync();
+            return;
+        }
+
         try
         {
-            _ = Progress.ScaleXToAsync(1, (uint)_duration.TotalMilliseconds, Easing.Linear);
+            _ = Progress.ScaleXToAsync(1, (uint)BrandSplash.Duration.TotalMilliseconds, Easing.Linear);
             _ = SkipButton.FadeToAsync(1, 400);
             await PlayEntranceAsync(_skip.Token);
 
-            var left = _duration - System.Diagnostics.Stopwatch.GetElapsedTime(start);
+            var left = BrandSplash.Duration - System.Diagnostics.Stopwatch.GetElapsedTime(start);
             if (left > TimeSpan.Zero) await Task.Delay(left, _skip.Token);
         }
         catch (System.OperationCanceledException)
@@ -168,18 +178,33 @@ public partial class BrandSplashView : ContentView
             BrandSplash.Warn(exception, "The splash could not play");
         }
 
-        // The splash is the time the app loads in: it only goes once the first page is there, whole
+        if (_skip.IsCancellationRequested) Progress.CancelAnimations();
+        await WaitForAppAsync();
+        await CloseAsync();
+    }
+
+    // The splash is the time the app loads in: it only goes once the first page is there, whole
+    private async Task WaitForAppAsync()
+    {
         try
         {
-            if (_skip.IsCancellationRequested) Progress.CancelAnimations();
             await _whenAppReady();
         }
         catch (Exception exception)
         {
             BrandSplash.Warn(exception, "Could not tell whether the app was ready");
         }
+    }
 
-        await CloseAsync();
+    // Over the loading only: the splash as it stands once its entrance has played, with nothing that counts time
+    private void ShowStill()
+    {
+        Titles.Opacity = 1;
+        Titles.TranslationY = 0;
+        NameFrame.Scale = 1;
+        Signature.Opacity = 1;
+        SkipButton.IsVisible = false;
+        Progress.IsVisible = false;
     }
 
     // The titles rise into place, the frame of the name settles, then the signature appears: about 1.2 s

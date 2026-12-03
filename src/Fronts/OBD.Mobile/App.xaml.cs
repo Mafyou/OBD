@@ -36,7 +36,8 @@ public partial class App : Application
         // Over the onboarding page on a first launch, over the Shell afterwards: the splash goes once that first page
         // is on display, whole. The name in Geist, the font of the app's titles (MauiProgram)
         if (onboardingDone)
-            BrandSplash.ShowOver<PersonsPage>(window, "OBD", tagline: AppResources.GetString("Splash_Tagline"), nameFont: "GeistSemiBold");
+            BrandSplash.ShowOver<PersonsPage>(window, "OBD", tagline: AppResources.GetString("Splash_Tagline"), nameFont: "GeistSemiBold",
+                loadsAtStart: true);
         else
             BrandSplash.ShowOver<OnboardingPage>(window, "OBD", tagline: AppResources.GetString("Splash_Tagline"), nameFont: "GeistSemiBold");
         window.Destroying += (_, _) => _crashStateService.MarkAppClosedCleanly();
