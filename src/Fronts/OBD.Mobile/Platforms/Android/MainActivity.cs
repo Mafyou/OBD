@@ -8,6 +8,7 @@ namespace OBD.Mobile;
     Theme = "@style/Maui.SplashTheme",
     MainLauncher = true,
     LaunchMode = Android.Content.PM.LaunchMode.SingleTop,
+    ScreenOrientation = Android.Content.PM.ScreenOrientation.Portrait,
     ConfigurationChanges = Android.Content.PM.ConfigChanges.ScreenSize | Android.Content.PM.ConfigChanges.Orientation
         | Android.Content.PM.ConfigChanges.UiMode | Android.Content.PM.ConfigChanges.ScreenLayout
         | Android.Content.PM.ConfigChanges.SmallestScreenSize | Android.Content.PM.ConfigChanges.Density
