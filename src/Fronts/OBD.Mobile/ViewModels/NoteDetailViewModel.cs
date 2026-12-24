@@ -70,6 +70,7 @@ public partial class NoteDetailViewModel(INoteService noteService, INoteLinkServ
             Note = await noteService.GetAsync(noteId) ?? new Note { SectorId = sectorId };
             IsNew = false;
             PageTitle = AppResources.GetString("NoteDetail_Title");
+            await noteLinkService.DropDeadAsync(Note);
             await RefreshLinksAsync();
             IsViewMode = true;
             IsEditMode = false;
@@ -79,6 +80,9 @@ public partial class NoteDetailViewModel(INoteService noteService, INoteLinkServ
 
     private async Task RefreshLinksAndRenderAsync()
     {
+        // Not while the text is being changed: a word half typed is not a word taken out
+        if (IsViewMode)
+            await noteLinkService.DropDeadAsync(Note);
         await RefreshLinksAsync();
         ContentRendered?.Invoke();
     }
@@ -90,11 +94,24 @@ public partial class NoteDetailViewModel(INoteService noteService, INoteLinkServ
         var visualMap = (await noteService.GetVisualsAsync()).ToDictionary(n => n.Id);
 
         foreach (var link in rawLinks)
-            link.LinkedTitle = visualMap.TryGetValue(link.SketchId, out var s) ? s.DisplayText : AppResources.GetString("NoteDetail_DefaultVisualName");
+        {
+            var visual = visualMap.GetValueOrDefault(link.SketchId);
+            link.IsSensitive = IsHidden(visual);
+            link.LinkedTitle = visual switch
+            {
+                null => AppResources.GetString("NoteDetail_DefaultVisualName"),
+                _ when link.IsSensitive => AppResources.GetString("NoteDetail_SensitiveVisual"),
+                _ => visual.DisplayText,
+            };
+        }
 
         Links = new ObservableCollection<NoteLink>(rawLinks);
         HasLinks = Links.Count > 0;
     }
+
+    // The sensitive sketches stay hidden behind a note of a sector, title included. A sensitive note was itself opened
+    // after the check: it shows them.
+    private bool IsHidden(Note? visual) => visual is { IsSensitive: true } && !Note.IsSensitive;
 
     [RelayCommand]
     private void Edit()
@@ -106,6 +123,13 @@ public partial class NoteDetailViewModel(INoteService noteService, INoteLinkServ
     [RelayCommand]
     private async Task SaveAsync(CancellationToken stoppingToken)
     {
+        // Saved without a word: nothing to keep, as for a sketch without a line
+        if (IsNew && Note.IsBlank)
+        {
+            await Shell.Current.GoToAsync("..");
+            return;
+        }
+
         if (IsNew)
         {
             await noteService.InsertAsync(Note);
@@ -117,6 +141,9 @@ public partial class NoteDetailViewModel(INoteService noteService, INoteLinkServ
             await noteService.UpdateAsync(Note);
         }
 
+        // The title and the keywords just typed: a note tells nothing of its changes
+        OnPropertyChanged(nameof(Note));
+        await noteLinkService.DropDeadAsync(Note);
         await RefreshLinksAsync();
         IsViewMode = true;
         IsEditMode = false;
@@ -137,11 +164,11 @@ public partial class NoteDetailViewModel(INoteService noteService, INoteLinkServ
         var existing = Links.FirstOrDefault(l => l.Word.Equals(word, StringComparison.OrdinalIgnoreCase));
         if (existing is not null)
         {
-            await Shell.Current.GoToAsync($"{nameof(SketchDetailsPage)}?noteid={existing.SketchId}&sectorid=0");
+            await OpenLinkedSketchAsync(existing);
             return;
         }
 
-        var visuals = await noteService.GetVisualsAsync();
+        List<Note> visuals = [.. (await noteService.GetVisualsAsync()).Where(visual => !IsHidden(visual))];
 
         if (visuals.Count is 0)
         {
@@ -153,13 +180,13 @@ public partial class NoteDetailViewModel(INoteService noteService, INoteLinkServ
         }
 
         var cancel = AppResources.GetString("Common_Cancel");
-        var options = visuals.Select(s => s.DisplayText).ToArray();
-        var chosen = await Dialogs.ChooseAsync(AppResources.GetString("NoteDetail_LinkPromptFormat", word), cancel, null, options);
+        var names = VisualNames.Of(visuals);
+        var chosen = await Dialogs.ChooseAsync(AppResources.GetString("NoteDetail_LinkPromptFormat", word), cancel, null, [.. visuals.Select(visual => names[visual.Id])]);
 
         if (string.IsNullOrEmpty(chosen) || chosen == cancel)
             return;
 
-        var visual = visuals.FirstOrDefault(s => s.DisplayText == chosen);
+        var visual = visuals.FirstOrDefault(visual => names[visual.Id] == chosen);
         if (visual is null) return;
 
         await noteLinkService.InsertAsync(new NoteLink { NoteId = Note.Id, Word = word, SketchId = visual.Id });
@@ -169,7 +196,12 @@ public partial class NoteDetailViewModel(INoteService noteService, INoteLinkServ
 
     [RelayCommand]
     private static async Task OpenLinkedSketchAsync(NoteLink link)
-        => await Shell.Current.GoToAsync($"{nameof(SketchDetailsPage)}?noteid={link.SketchId}&sectorid=0");
+    {
+        if (link.IsSensitive && !await SensitiveAccess.AuthenticateAsync())
+            return;
+
+        await Shell.Current.GoToAsync($"{nameof(SketchDetailsPage)}?noteid={link.SketchId}&sectorid=0");
+    }
 
     [RelayCommand]
     private async Task RemoveLinkAsync(NoteLink link, CancellationToken stoppingToken)

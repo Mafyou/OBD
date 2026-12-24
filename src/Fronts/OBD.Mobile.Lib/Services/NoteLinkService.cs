@@ -8,4 +8,16 @@ public class NoteLinkService(DatabaseContext db) : INoteLinkService
     public Task<int> InsertAsync(NoteLink link) => db.InsertAsync(link);
 
     public Task<int> DeleteAsync(NoteLink link) => db.DeleteAsync(link);
+
+    public async Task DropDeadAsync(Note note)
+    {
+        var words = HashtagParser.Words(note.Content);
+        foreach (var link in await GetByNoteAsync(note.Id).ConfigureAwait(false))
+        {
+            if (!words.Contains(link.Word))
+                await db.DeleteAsync(link).ConfigureAwait(false);
+        }
+
+        await db.ExecuteAsync("DELETE FROM NoteLink WHERE NoteId = ? AND SketchId NOT IN (SELECT Id FROM Note)", note.Id).ConfigureAwait(false);
+    }
 }

@@ -24,6 +24,28 @@ public class NoteLinkServiceTests
     }
 
     [Fact]
+    public async Task DropDeadAsync_ShouldDropTheLinksOfALostWordOrALostSketch_AndKeepTheOthers()
+    {
+        var db = await TestDatabaseHelper.CreateCleanDatabaseContextAsync();
+        var sketch = new Note { Type = TypeNote.Sketch, Title = "Plan" };
+        var note = new Note { Content = "Voir #Plan et #autre" };
+        var other = new Note { Content = "rien" };
+        _ = await db.InsertAsync(sketch);
+        _ = await db.InsertAsync(note);
+        _ = await db.InsertAsync(other);
+        _ = await db.InsertAsync(new NoteLink { NoteId = note.Id, Word = "plan", SketchId = sketch.Id });
+        _ = await db.InsertAsync(new NoteLink { NoteId = note.Id, Word = "parti", SketchId = sketch.Id });
+        _ = await db.InsertAsync(new NoteLink { NoteId = note.Id, Word = "autre", SketchId = 9999 });
+        _ = await db.InsertAsync(new NoteLink { NoteId = other.Id, Word = "ailleurs", SketchId = sketch.Id });
+        var service = new NoteLinkService(db);
+
+        await service.DropDeadAsync(note);
+
+        (await service.GetByNoteAsync(note.Id)).ShouldHaveSingleItem().Word.ShouldBe("plan");
+        (await service.GetByNoteAsync(other.Id)).Count.ShouldBe(1);
+    }
+
+    [Fact]
     public async Task InsertAndDeleteAsync_ShouldPersistThenRemoveLink()
     {
         var db = await TestDatabaseHelper.CreateCleanDatabaseContextAsync();

@@ -4,6 +4,23 @@ namespace OBD.Mobile.Lib.UnitTests.Services;
 public class SectorServiceTests
 {
     [Fact]
+    public async Task GetAllAsyncAndSearchAsync_ShouldFollowTheAlphabet_WhateverTheCaseAndTheAccents()
+    {
+        var db = await TestDatabaseHelper.CreateCleanDatabaseContextAsync();
+        _ = await db.InsertAsync(new Sector { Name = "Zoé" });
+        _ = await db.InsertAsync(new Sector { Name = "bruno" });
+        _ = await db.InsertAsync(new Sector { Name = "Élodie" });
+        _ = await db.InsertAsync(new Sector { Name = "Alice" });
+        var service = new SectorService(db);
+
+        var all = await service.GetAllAsync();
+        var found = await service.SearchAsync("o");
+
+        all.Select(item => item.Name).ShouldBe(["Alice", "bruno", "Élodie", "Zoé"]);
+        found.Select(item => item.Name).ShouldBe(["bruno", "Élodie", "Zoé"]);
+    }
+
+    [Fact]
     public async Task SearchAsync_ShouldFilterByName()
     {
         var db = await TestDatabaseHelper.CreateCleanDatabaseContextAsync();

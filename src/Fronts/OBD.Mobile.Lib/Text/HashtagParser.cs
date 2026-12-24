@@ -16,6 +16,19 @@ public static partial class HashtagParser
     public static IReadOnlyList<string> Split(string content) =>
         string.IsNullOrEmpty(content) ? [] : HashtagRegex().Split(content);
 
+    /// <summary>The words <paramref name="content"/> marks with a '#', whatever their case.</summary>
+    public static IReadOnlySet<string> Words(string content)
+    {
+        HashSet<string> words = new(StringComparer.OrdinalIgnoreCase);
+        foreach (var segment in Split(content))
+        {
+            if (TryGetWord(segment, out var word))
+                words.Add(word);
+        }
+
+        return words;
+    }
+
     /// <summary>
     /// Attempts to extract the bare word (without the leading '#') from a segment produced by <see cref="Split"/>.
     /// </summary>

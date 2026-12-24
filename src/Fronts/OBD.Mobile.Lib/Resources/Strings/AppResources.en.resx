@@ -91,7 +91,7 @@
 
   <data name="Notes_NoSectorEmpty" xml:space="preserve"><value>No sectors yet — add one in Settings</value></data>
   <data name="Notes_NotAvailableTitle" xml:space="preserve"><value>Not available</value></data>
-  <data name="Notes_BiometricsUnavailableMessage" xml:space="preserve"><value>Biometric authentication is not available on this device.</value></data>
+  <data name="Notes_BiometricsUnavailableMessage" xml:space="preserve"><value>This phone has no fingerprint, face or lock code. Add one in its settings to open the sensitive notes.</value></data>
   <data name="Notes_SensitiveAuthTitle" xml:space="preserve"><value>Sensitive notes</value></data>
   <data name="Notes_SensitiveAuthReason" xml:space="preserve"><value>Authenticate to access sensitive notes</value></data>
 
@@ -159,7 +159,7 @@
   <data name="Parameters_ExportData" xml:space="preserve"><value>Export my data</value></data>
   <data name="Parameters_ExportDataDescription" xml:space="preserve"><value>ZIP archive: sectors, people, notes, sketches and work habits</value></data>
   <data name="Export_SensitiveTitle" xml:space="preserve"><value>Include sensitive notes?</value></data>
-  <data name="Export_WithSensitive" xml:space="preserve"><value>Yes, after biometrics</value></data>
+  <data name="Export_WithSensitive" xml:space="preserve"><value>Yes, after a check</value></data>
   <data name="Export_WithoutSensitive" xml:space="preserve"><value>No, leave them out</value></data>
   <data name="Export_ShareTitle" xml:space="preserve"><value>My OBD data</value></data>
   <data name="Export_ErrorMessage" xml:space="preserve"><value>The export could not be created. Please try again.</value></data>
@@ -195,5 +195,10 @@
   <data name="A11y_NewSketch" xml:space="preserve"><value>New sketch</value></data>
   <data name="A11y_NewPerson" xml:space="preserve"><value>New person</value></data>
   <data name="A11y_RemoveLink" xml:space="preserve"><value>Remove link</value></data>
+  <data name="NoteDetail_TitlePlaceholder" xml:space="preserve"><value>Title (optional)</value></data>
+  <data name="NoteDetail_SensitiveVisual" xml:space="preserve"><value>🔒 Sensitive visual</value></data>
+  <data name="SketchDetail_UndoLine" xml:space="preserve"><value>Undo the last line</value></data>
+  <data name="Model_DateFormat" xml:space="preserve"><value>MMMM d, yyyy</value></data>
+  <data name="Model_DateTimeFormat" xml:space="preserve"><value>MMMM d, yyyy h:mm tt</value></data>
 
 </root>

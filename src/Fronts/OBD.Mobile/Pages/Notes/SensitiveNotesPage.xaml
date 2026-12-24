@@ -46,6 +46,9 @@
                         <Label Text="{Binding Keywords}"
                            TextColor="{StaticResource TextSecondary}"
                            FontSize="12" />
+                        <Label Text="{Binding CreatedOn}"
+                           TextColor="{StaticResource TextSecondary}"
+                           FontSize="12" />
                     </VerticalStackLayout>
                 </Border>
             </DataTemplate>

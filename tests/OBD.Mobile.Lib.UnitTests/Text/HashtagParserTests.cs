@@ -3,6 +3,17 @@ namespace OBD.Mobile.Lib.UnitTests.Text;
 public class HashtagParserTests
 {
     [Fact]
+    public void Words_ShouldBeTheMarkedOnes_WhateverTheirCase()
+    {
+        var words = HashtagParser.Words("Voir #Plan, #été et #plan mais pas roadmap");
+
+        words.Count.ShouldBe(2);
+        words.ShouldContain("été");
+        words.Contains("PLAN").ShouldBeTrue();
+        words.Contains("roadmap").ShouldBeFalse();
+    }
+
+    [Fact]
     public void Split_ShouldReturnEmpty_WhenContentIsEmpty()
     {
         HashtagParser.Split(string.Empty).ShouldBeEmpty();

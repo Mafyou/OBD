@@ -12,6 +12,43 @@ public class NoteTests : IDisposable
 
     public void Dispose() => AppResources.Culture = _originalCulture;
 
+    [Theory]
+    [InlineData("fr", "3 mars 2026")]
+    [InlineData("en", "March 3, 2026")]
+    public void CreatedOn_ShouldBeTheDayInTheLanguageOfTheApp(string language, string expected)
+    {
+        AppResources.Culture = new CultureInfo(language);
+
+        new Note { CreatedAt = new DateTime(2026, 3, 3, 12, 0, 0, DateTimeKind.Local).ToUniversalTime() }.CreatedOn.ShouldBe(expected);
+    }
+
+    [Theory]
+    [InlineData("", " ", "", true)]
+    [InlineData("t", "", "", false)]
+    [InlineData("", "c", "", false)]
+    [InlineData("", "", "k", false)]
+    public void IsBlank_ShouldBeTrue_WhenNothingWasWritten(string title, string content, string keywords, bool expected) =>
+        new Note { Title = title, Content = content, Keywords = keywords }.IsBlank.ShouldBe(expected);
+
+    [Fact]
+    public void VisualNames_ShouldTellApartTheVisualsOfTheSameName()
+    {
+        var day = new DateTime(2026, 3, 3, 14, 5, 0, DateTimeKind.Local).ToUniversalTime();
+
+        var names = VisualNames.Of(
+        [
+            new Note { Id = 1, Type = TypeNote.Sketch, Title = "Plan", CreatedAt = day },
+            new Note { Id = 2, Type = TypeNote.Sketch, Title = "Maquette", CreatedAt = day },
+            new Note { Id = 3, Type = TypeNote.Sketch, Title = "Maquette", CreatedAt = day.AddDays(1) },
+            new Note { Id = 4, Type = TypeNote.Sketch, Title = "Maquette", CreatedAt = day.AddDays(1) },
+        ]);
+
+        names[1].ShouldBe("✏ Plan");
+        names[2].ShouldBe("✏ Maquette · 3 mars 2026 14:05");
+        names[3].ShouldBe("✏ Maquette · 4 mars 2026 14:05 · 3");
+        names[4].ShouldBe("✏ Maquette · 4 mars 2026 14:05 · 4");
+    }
+
     [Fact]
     public void DisplayText_ShouldReturnSketchPlaceholder_WhenTypeIsSketchAndTitleIsEmpty()
     {

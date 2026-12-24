@@ -99,7 +99,7 @@ LANGUAGE
 French and English. Settings tab > Language switches the whole interface at once.
 
 PERMISSIONS (their purpose strings are written in French)
-- Face ID: Notes tab > the lock button at the top opens the "Sensitive notes" section after Face ID or Touch ID. A note goes there with a long press on it in the list of its sector. On a device without biometrics the app says the section is not available.
+- Face ID: Notes tab > the lock button at the top opens the "Sensitive notes" section after Face ID or Touch ID. A note goes there with a long press on it in the list of its sector. On a device without biometrics the passcode of the device is asked instead; without a passcode either, the app says to add one in the settings.
 - Camera: while editing a sketch (Notes tab > a sector > a sketch), under "Photo background", the camera button takes a photo used as the background of the drawing.
 - Photo library: same place, the gallery button picks one photo as the background of the drawing.
 The photo stays on the device.

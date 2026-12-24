@@ -85,6 +85,13 @@ public partial class SketchDetailsPage : ContentPage
         }
     }
 
+    /// <summary>The last line drawn goes, one at each tap; the photo under the drawing stays.</summary>
+    private void OnUndoLineClicked(object? sender, EventArgs e)
+    {
+        if (DrawingCanvas.Lines.Count > 0)
+            DrawingCanvas.Lines.RemoveAt(DrawingCanvas.Lines.Count - 1);
+    }
+
     private async void OnClearClicked(object? sender, EventArgs e)
     {
         if (DrawingCanvas.Lines.Count > 0)
