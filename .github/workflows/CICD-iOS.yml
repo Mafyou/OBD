@@ -29,7 +29,7 @@ on:
   workflow_dispatch:
 
 env:
-  # .NET 11 GA (same SDK as the local machine); its iOS SDK is 27.2, which wants Xcode 27.2.
+  # .NET 11 GA (same SDK as the local machine); the iOS workload it restores is 27.3 since December 2026, which wants Xcode 27.3.
   # CommunityToolkit.Maui 17 only ships iOS assemblies for net11.0-ios27.2: an older SDK no longer builds the app.
   DOTNET_VERSION: '11.0.100'
   IOS_PROJECT: 'src/Fronts/OBD.Mobile/OBD.Mobile.csproj'
@@ -53,10 +53,10 @@ jobs:
       - name: 📥 Checkout
         uses: actions/checkout@v4
 
-      - name: Use Xcode 27.2
+      - name: Use Xcode 27.3
         uses: maxim-lobanov/setup-xcode@v1
         with:
-          xcode-version: '27.2'   # exact version, quoted
+          xcode-version: '27.3'   # exact version, quoted
 
       - name: 📌 Pin .NET SDK (CI only)
         shell: bash
