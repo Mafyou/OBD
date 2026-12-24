@@ -9,4 +9,8 @@ public class NoteLink
 
     [Ignore]
     public string LinkedTitle { get; set; } = string.Empty;
+
+    /// <summary>The sketch is among the sensitive ones: it opens after the check.</summary>
+    [Ignore]
+    public bool IsSensitive { get; set; }
 }

@@ -130,7 +130,7 @@
 
   <data name="Notes_NoSectorEmpty" xml:space="preserve"><value>Aucun secteur — ajoutez-en dans les paramètres</value></data>
   <data name="Notes_NotAvailableTitle" xml:space="preserve"><value>Non disponible</value></data>
-  <data name="Notes_BiometricsUnavailableMessage" xml:space="preserve"><value>L'authentification biométrique n'est pas disponible sur cet appareil.</value></data>
+  <data name="Notes_BiometricsUnavailableMessage" xml:space="preserve"><value>Ce téléphone n'a ni empreinte, ni visage, ni code de verrouillage. Ajoutez-en un dans ses réglages pour ouvrir les notes sensibles.</value></data>
   <data name="Notes_SensitiveAuthTitle" xml:space="preserve"><value>Notes sensibles</value></data>
   <data name="Notes_SensitiveAuthReason" xml:space="preserve"><value>Authentifiez-vous pour accéder aux notes sensibles</value></data>
 
@@ -198,7 +198,7 @@
   <data name="Parameters_ExportData" xml:space="preserve"><value>Exporter mes données</value></data>
   <data name="Parameters_ExportDataDescription" xml:space="preserve"><value>Archive ZIP : secteurs, personnes, notes, croquis et repères</value></data>
   <data name="Export_SensitiveTitle" xml:space="preserve"><value>Inclure les notes sensibles ?</value></data>
-  <data name="Export_WithSensitive" xml:space="preserve"><value>Oui, après la biométrie</value></data>
+  <data name="Export_WithSensitive" xml:space="preserve"><value>Oui, après vérification</value></data>
   <data name="Export_WithoutSensitive" xml:space="preserve"><value>Non, les laisser de côté</value></data>
   <data name="Export_ShareTitle" xml:space="preserve"><value>Mes données OBD</value></data>
   <data name="Export_ErrorMessage" xml:space="preserve"><value>L'export n'a pas pu être créé. Réessayez.</value></data>
@@ -234,5 +234,10 @@
   <data name="A11y_NewSketch" xml:space="preserve"><value>Nouveau croquis</value></data>
   <data name="A11y_NewPerson" xml:space="preserve"><value>Nouvelle personne</value></data>
   <data name="A11y_RemoveLink" xml:space="preserve"><value>Retirer le lien</value></data>
+  <data name="NoteDetail_TitlePlaceholder" xml:space="preserve"><value>Titre (optionnel)</value></data>
+  <data name="NoteDetail_SensitiveVisual" xml:space="preserve"><value>🔒 Visuel sensible</value></data>
+  <data name="SketchDetail_UndoLine" xml:space="preserve"><value>Annuler le dernier trait</value></data>
+  <data name="Model_DateFormat" xml:space="preserve"><value>d MMMM yyyy</value></data>
+  <data name="Model_DateTimeFormat" xml:space="preserve"><value>d MMMM yyyy HH:mm</value></data>
 
 </root>

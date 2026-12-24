@@ -23,6 +23,13 @@
             <ScrollView Grid.Row="0">
                 <VerticalStackLayout Spacing="12" Padding="16">
 
+                    <Label Text="{Binding Note.Title}"
+                           TextColor="{StaticResource TextPrimary}"
+                           FontFamily="GeistSemiBold"
+                           FontSize="16"
+                           Margin="4,0"
+                           IsVisible="{Binding Note.Title, Converter={toolkit:IsStringNotNullOrWhiteSpaceConverter}}" />
+
                     <!-- Contenu avec #hashtags colorés (FormattedText injecté depuis code-behind) -->
                     <Border BackgroundColor="{StaticResource BackgroundSurface}"
                             StrokeThickness="0" Padding="16">
@@ -117,6 +124,16 @@
         <!-- ── Mode édition ── -->
         <ScrollView IsVisible="{Binding IsEditMode}">
             <VerticalStackLayout Spacing="12" Padding="16">
+
+                <Border BackgroundColor="{StaticResource BackgroundSurface}"
+                        StrokeThickness="0" Padding="4,0">
+                    <Border.StrokeShape><RoundRectangle CornerRadius="12" /></Border.StrokeShape>
+                    <Entry Placeholder="{strings:Translate NoteDetail_TitlePlaceholder}"
+                           Text="{Binding Note.Title}"
+                           TextColor="{StaticResource TextPrimary}"
+                           PlaceholderColor="{StaticResource TextSecondary}"
+                           BackgroundColor="Transparent" />
+                </Border>
 
                 <Border BackgroundColor="{StaticResource BackgroundSurface}"
                         StrokeThickness="0" Padding="4">

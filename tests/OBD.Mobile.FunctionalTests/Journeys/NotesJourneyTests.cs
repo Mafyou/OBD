@@ -135,6 +135,123 @@ public class NotesJourneyTests
     }
 
     [Fact]
+    public async Task NewNote_ShouldNotBeKept_WhenNothingWasWritten()
+    {
+        // Arrange
+        using var app = new AppSession();
+        var sector = await AddSectorAsync(app, "Produit");
+        var note = OpenNote(app, noteId: 0, sector.Id);
+        note.Note.Content = "  ";
+
+        // Act
+        await note.SaveCommand.ExecuteAsync(null);
+
+        // Assert
+        AppSession.LastRoute.ShouldBe("..");
+        (await app.Get<INoteService>().GetBySectorAsync(sector.Id)).ShouldBeEmpty();
+    }
+
+    [Fact]
+    public async Task SensitiveSketch_ShouldHideItsTitle_AndOpenAfterTheCheckOnly_WhenAWordLeadsToIt()
+    {
+        // Arrange
+        using var app = new AppSession();
+        var sector = await AddSectorAsync(app, "Management");
+        var sketch = await DrawSketchAsync(app, sector, "Plan de succession");
+        var note = OpenNote(app, noteId: 0, sector.Id);
+        note.Note.Content = "Voir #plan";
+        await note.SaveCommand.ExecuteAsync(null);
+        AppPlatform.ChooseAnswer = (_, choices) => choices.Single();
+        await note.TapHashtagAsync("plan");
+        await MarkSensitiveAsync(app, sketch);
+        var routesBefore = AppPlatform.Routes.Count;
+
+        // Act
+        var reopened = OpenNote(app, note.Note.Id, sector.Id);
+        await Eventually.HappensAsync(() => reopened.IsViewMode && !reopened.IsEditMode, "the note to load");
+        AppPlatform.BiometricsSucceed = false;
+        await reopened.TapHashtagAsync("plan");
+        await reopened.OpenLinkedSketchCommand.ExecuteAsync(reopened.Links.Single());
+        var routesRefused = AppPlatform.Routes.Count;
+        AppPlatform.BiometricsSucceed = true;
+        await reopened.TapHashtagAsync("plan");
+
+        // Assert
+        reopened.Links.Single().LinkedTitle.ShouldBe(AppResources.GetString("NoteDetail_SensitiveVisual"));
+        routesRefused.ShouldBe(routesBefore);
+        AppPlatform.BiometricPrompts.ShouldBe(3);
+        AppSession.LastRoute.ShouldBe($"{nameof(SketchDetailsPage)}?noteid={sketch.Id}&sectorid=0");
+    }
+
+    [Fact]
+    public async Task SensitiveSketch_ShouldNotBeOfferedToANoteOfASector_ButToASensitiveOne()
+    {
+        // Arrange
+        using var app = new AppSession();
+        var sector = await AddSectorAsync(app, "Management");
+        await MarkSensitiveAsync(app, await DrawSketchAsync(app, sector, "Plan de succession"));
+        var note = OpenNote(app, noteId: 0, sector.Id);
+        note.Note.Content = "Voir #plan";
+        await note.SaveCommand.ExecuteAsync(null);
+
+        // Act
+        await note.TapHashtagAsync("plan");
+        var offeredToTheNote = AppPlatform.ChoicesShown.Count;
+        note.Note.IsSensitive = true;
+        AppPlatform.ChooseAnswer = (_, choices) => choices.Single();
+        await note.TapHashtagAsync("plan");
+
+        // Assert
+        offeredToTheNote.ShouldBe(0);
+        AppPlatform.Alerts.ShouldHaveSingleItem().Title.ShouldBe(AppResources.GetString("NoteDetail_NoVisualTitle"));
+        note.Links.ShouldHaveSingleItem().LinkedTitle.ShouldBe("✏ Plan de succession");
+    }
+
+    [Fact]
+    public async Task Hashtag_ShouldLeadToTheSketchChosen_WhenTwoHaveTheSameTitle()
+    {
+        // Arrange
+        using var app = new AppSession();
+        var sector = await AddSectorAsync(app, "Design");
+        var first = await DrawSketchAsync(app, sector, "Maquette");
+        _ = await DrawSketchAsync(app, sector, "Maquette");
+        var note = OpenNote(app, noteId: 0, sector.Id);
+        note.Note.Content = "Voir #maquette";
+        await note.SaveCommand.ExecuteAsync(null);
+        AppPlatform.ChooseAnswer = (_, choices) => choices[^1];
+
+        // Act
+        await note.TapHashtagAsync("maquette");
+
+        // Assert: the newest is on top, the first drawn at the end
+        AppPlatform.ChoicesShown.Single().Choices.ShouldBeUnique();
+        note.Links.Single().SketchId.ShouldBe(first.Id);
+    }
+
+    [Fact]
+    public async Task Link_ShouldGo_WhenItsWordLeavesTheText()
+    {
+        // Arrange
+        using var app = new AppSession();
+        var sector = await AddSectorAsync(app, "Design");
+        _ = await DrawSketchAsync(app, sector, "Maquette");
+        var note = OpenNote(app, noteId: 0, sector.Id);
+        note.Note.Content = "Voir #maquette";
+        await note.SaveCommand.ExecuteAsync(null);
+        AppPlatform.ChooseAnswer = (_, choices) => choices.Single();
+        await note.TapHashtagAsync("maquette");
+
+        // Act
+        note.EditCommand.Execute(null);
+        note.Note.Content = "Plus rien à voir";
+        await note.SaveCommand.ExecuteAsync(null);
+
+        // Assert
+        note.HasLinks.ShouldBeFalse();
+        (await app.Get<INoteLinkService>().GetByNoteAsync(note.Note.Id)).ShouldBeEmpty();
+    }
+
+    [Fact]
     public async Task EditedNote_ShouldKeepItsChanges()
     {
         // Arrange
@@ -286,6 +403,12 @@ public class NotesJourneyTests
         var sector = new Sector { Name = name };
         _ = await app.Get<ISectorService>().InsertAsync(sector);
         return sector;
+    }
+
+    private static async Task MarkSensitiveAsync(AppSession app, Note note)
+    {
+        note.IsSensitive = true;
+        _ = await app.Get<INoteService>().UpdateAsync(note);
     }
 
     private static async Task<NotesSectorViewModel> OpenSectorAsync(AppSession app, Sector sector)

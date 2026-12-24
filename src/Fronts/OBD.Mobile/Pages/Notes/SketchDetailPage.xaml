@@ -151,12 +151,26 @@
                                 FontSize="20"
                                 ToolTipProperties.Text="{strings:Translate SketchDetail_PickPhotoTooltip}" />
                     </Grid>
-                    <Button Text="{strings:Translate SketchDetail_ClearAll}"
-                            Clicked="OnClearClicked"
-                            IsEnabled="{Binding CanClear}"
-                            BackgroundColor="{StaticResource BackgroundSurface}"
-                            TextColor="{StaticResource TextPrimary}"
-                            CornerRadius="12" />
+                    <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
+                        <Button Grid.Column="0"
+                                Text="{strings:Translate SketchDetail_ClearAll}"
+                                Clicked="OnClearClicked"
+                                IsEnabled="{Binding CanClear}"
+                                BackgroundColor="{StaticResource BackgroundSurface}"
+                                TextColor="{StaticResource TextPrimary}"
+                                CornerRadius="12" />
+                        <Button Grid.Column="1"
+                                Text="&#xE166;"
+                                SemanticProperties.Description="{strings:Translate SketchDetail_UndoLine}"
+                                FontFamily="MaterialSymbols"
+                                Clicked="OnUndoLineClicked"
+                                BackgroundColor="{StaticResource BackgroundSurface}"
+                                TextColor="{StaticResource TextPrimary}"
+                                CornerRadius="12"
+                                WidthRequest="56"
+                                FontSize="20" Padding="0"
+                                ToolTipProperties.Text="{strings:Translate SketchDetail_UndoLine}" />
+                    </Grid>
                     <Button Text="{strings:Translate Common_Save}"
                             Clicked="OnSaveClicked"
                             BackgroundColor="{StaticResource AccentPrimary}"

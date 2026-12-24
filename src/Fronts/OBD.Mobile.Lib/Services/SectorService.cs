@@ -2,12 +2,16 @@ namespace OBD.Mobile.Lib.Services;
 
 public class SectorService(DatabaseContext db) : ISectorService
 {
-    public Task<IReadOnlyList<Sector>> GetAllAsync() => db.GetAllAsync<Sector>();
+    // Sorted here and not by SQLite, which puts « Équipe » after « Ventes »
+    public async Task<IReadOnlyList<Sector>> GetAllAsync() => ByName(await db.GetAllAsync<Sector>().ConfigureAwait(false));
 
     public Task<Sector?> GetAsync(int id) => db.GetAsync<Sector>(id);
 
-    public Task<IReadOnlyList<Sector>> SearchAsync(string query)
-        => db.QueryAsync<Sector>($"SELECT * FROM Sector WHERE Name LIKE ? {SqlLike.EscapeClause}", SqlLike.Contains(query));
+    private static IReadOnlyList<Sector> ByName(IReadOnlyList<Sector> sectors) =>
+        [.. sectors.OrderBy(sector => sector.Name, StringComparer.CurrentCultureIgnoreCase)];
+
+    public async Task<IReadOnlyList<Sector>> SearchAsync(string query)
+        => ByName(await db.QueryAsync<Sector>($"SELECT * FROM Sector WHERE Name LIKE ? {SqlLike.EscapeClause}", SqlLike.Contains(query)).ConfigureAwait(false));
 
     public Task<int> InsertAsync(Sector sector) => db.InsertAsync(sector);
 

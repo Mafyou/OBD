@@ -2,7 +2,7 @@ namespace OBD.Mobile.Lib.Abstractions;
 
 /// <summary>
 /// The notes of the notebook. The lists (<see cref="GetBySectorAsync"/>, <see cref="GetSensitiveAsync"/>,
-/// <see cref="GetVisualsAsync"/>, <see cref="SearchAsync"/>) leave the image of a sketch out: they only show its title.
+/// <see cref="GetVisualsAsync"/>, <see cref="SearchAsync"/>) leave the image of a sketch out: they only show its title. The newest notes come first.
 /// Open a note with <see cref="GetAsync"/> before changing it, never save a note of a list.
 /// </summary>
 public interface INoteService

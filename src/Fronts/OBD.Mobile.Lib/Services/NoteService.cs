@@ -7,14 +7,17 @@ public class NoteService(DatabaseContext db) : INoteService
     private const string ListColumns =
         "Id, SectorId, Type, Title, CASE WHEN Type = 0 THEN Content ELSE '' END AS Content, Keywords, IsSensitive, CreatedAt";
 
+    // The last written on top; two written in the same instant (the examples of the first launch) in the order of their ids
+    private const string NewestFirst = "ORDER BY CreatedAt DESC, Id DESC";
+
     public Task<IReadOnlyList<Note>> GetBySectorAsync(int sectorId)
-        => db.QueryAsync<Note>($"SELECT {ListColumns} FROM Note WHERE SectorId = ? AND IsSensitive = 0", sectorId);
+        => db.QueryAsync<Note>($"SELECT {ListColumns} FROM Note WHERE SectorId = ? AND IsSensitive = 0 {NewestFirst}", sectorId);
 
     public Task<IReadOnlyList<Note>> GetSensitiveAsync()
-        => db.QueryAsync<Note>($"SELECT {ListColumns} FROM Note WHERE IsSensitive = 1");
+        => db.QueryAsync<Note>($"SELECT {ListColumns} FROM Note WHERE IsSensitive = 1 {NewestFirst}");
 
     public Task<IReadOnlyList<Note>> GetVisualsAsync()
-        => db.QueryAsync<Note>($"SELECT {ListColumns} FROM Note WHERE Type <> 0");
+        => db.QueryAsync<Note>($"SELECT {ListColumns} FROM Note WHERE Type <> 0 {NewestFirst}");
 
     // The content of a sketch is its image in base64: a search matched its letters at random
     public Task<IReadOnlyList<Note>> SearchAsync(string query)
@@ -27,6 +30,7 @@ public class NoteService(DatabaseContext db) : INoteService
                 OR Keywords LIKE ? {SqlLike.EscapeClause}
                 OR Title LIKE ? {SqlLike.EscapeClause})
               AND IsSensitive = 0
+            {NewestFirst}
             """,
             pattern, pattern, pattern);
     }

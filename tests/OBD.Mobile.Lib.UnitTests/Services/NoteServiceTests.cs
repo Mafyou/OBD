@@ -4,6 +4,27 @@ namespace OBD.Mobile.Lib.UnitTests.Services;
 public class NoteServiceTests
 {
     [Fact]
+    public async Task Lists_ShouldShowTheNewestNotesFirst()
+    {
+        var db = await TestDatabaseHelper.CreateCleanDatabaseContextAsync();
+        var day = new DateTime(2026, 3, 3, 12, 0, 0, DateTimeKind.Utc);
+        foreach (var sensitive in (bool[])[false, true])
+        {
+            _ = await db.InsertAsync(new Note { SectorId = 1, Type = TypeNote.Photo, Title = "p middle", IsSensitive = sensitive, CreatedAt = day });
+            _ = await db.InsertAsync(new Note { SectorId = 1, Type = TypeNote.Photo, Title = "p new", IsSensitive = sensitive, CreatedAt = day.AddDays(1) });
+            _ = await db.InsertAsync(new Note { SectorId = 1, Type = TypeNote.Photo, Title = "p old", IsSensitive = sensitive, CreatedAt = day.AddDays(-1) });
+        }
+
+        var service = new NoteService(db);
+
+        string[] expected = ["p new", "p middle", "p old"];
+        (await service.GetBySectorAsync(1)).Select(note => note.Title).ShouldBe(expected);
+        (await service.GetSensitiveAsync()).Select(note => note.Title).ShouldBe(expected);
+        (await service.SearchAsync("p ")).Select(note => note.Title).ShouldBe(expected);
+        (await service.GetVisualsAsync()).Where(note => !note.IsSensitive).Select(note => note.Title).ShouldBe(expected);
+    }
+
+    [Fact]
     public async Task GetBySectorAsync_ShouldReturnOnlyNonSensitiveNotesForSector()
     {
         var db = await TestDatabaseHelper.CreateCleanDatabaseContextAsync();

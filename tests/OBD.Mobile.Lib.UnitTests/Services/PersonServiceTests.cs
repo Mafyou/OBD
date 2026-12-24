@@ -4,6 +4,23 @@ namespace OBD.Mobile.Lib.UnitTests.Services;
 public class PersonServiceTests
 {
     [Fact]
+    public async Task GetAllAsyncAndSearchAsync_ShouldFollowTheAlphabet_WhateverTheCaseAndTheAccents()
+    {
+        var db = await TestDatabaseHelper.CreateCleanDatabaseContextAsync();
+        _ = await db.InsertAsync(new Person { Name = "Zoé", Position = "Dev" });
+        _ = await db.InsertAsync(new Person { Name = "bruno", Position = "Dev" });
+        _ = await db.InsertAsync(new Person { Name = "Élodie", Position = "Dev" });
+        _ = await db.InsertAsync(new Person { Name = "Alice", Position = "Dev" });
+        var service = new PersonService(db);
+
+        var all = await service.GetAllAsync();
+        var found = await service.SearchAsync("Dev");
+
+        all.Select(item => item.Name).ShouldBe(["Alice", "bruno", "Élodie", "Zoé"]);
+        found.Select(item => item.Name).ShouldBe(["Alice", "bruno", "Élodie", "Zoé"]);
+    }
+
+    [Fact]
     public async Task SearchAsync_ShouldSearchNamePositionAndMemo()
     {
         var db = await TestDatabaseHelper.CreateCleanDatabaseContextAsync();
