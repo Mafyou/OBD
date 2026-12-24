@@ -84,6 +84,7 @@
         <Setter Property="BackgroundColor" Value="{StaticResource BackgroundSurface}" />
         <Setter Property="FontFamily" Value="GeistSemiBold" />
         <Setter Property="FontSize" Value="14" />
+        <Setter Property="Keyboard" Value="Chat" />
         <Setter Property="MinimumHeightRequest" Value="44" />
         <Setter Property="MinimumWidthRequest" Value="44" />
     </Style>
