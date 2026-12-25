@@ -733,6 +733,7 @@ public class NotesJourneyTests
         // Act: the visual opened from the note and deleted there; back on the note, as its page does
         note.StopFollowingUndo();
         var visual = OpenSketch(app, sketch.Id, sector.Id);
+        await Eventually.HappensAsync(() => visual.Note.Id == sketch.Id, "the visual loaded on its page");
         await visual.DeleteCommand.ExecuteAsync(null);
         note.FollowUndo();
         note.ApplyQueryAttributes(new Dictionary<string, object> { ["noteid"] = $"{note.Note.Id}", ["sectorid"] = $"{sector.Id}" });
