@@ -9,7 +9,7 @@ public readonly record struct SectorContents(int Notes, int Persons)
     public string DeleteMessage()
     {
         if (IsEmpty)
-            return AppResources.GetString("Common_IrreversibleAction");
+            return AppResources.GetString("Common_UndoableDeletion");
 
         List<string> parts = new(2);
         if (Notes > 0)

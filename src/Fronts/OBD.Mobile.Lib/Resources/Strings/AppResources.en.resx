@@ -66,7 +66,7 @@
   <data name="Common_Confirm" xml:space="preserve"><value>Confirm</value></data>
   <data name="Common_Ok" xml:space="preserve"><value>OK</value></data>
   <data name="Common_Error" xml:space="preserve"><value>Error</value></data>
-  <data name="Common_IrreversibleAction" xml:space="preserve"><value>This action cannot be undone.</value></data>
+  <data name="Common_UndoableDeletion" xml:space="preserve"><value>The deletion can be undone right after.</value></data>
   <data name="Common_PressAgainToExit" xml:space="preserve"><value>Are you sure you want to quit? Press Back again.</value></data>
   <data name="Splash_Skip" xml:space="preserve"><value>Skip</value></data>
   <data name="Splash_SkipHint" xml:space="preserve"><value>Opens the app without waiting</value></data>
@@ -184,7 +184,7 @@
   <data name="Logs_ClearCrashData" xml:space="preserve"><value>Clear crash data</value></data>
   <data name="Logs_EmailSubject" xml:space="preserve"><value>OBD Diagnostic Report</value></data>
   <data name="Logs_GetHelp" xml:space="preserve"><value>Get help</value></data>
-  <data name="SectorDetails_DeleteContentsFormat" xml:space="preserve"><value>This sector and everything in it ({0}) will be deleted. This action cannot be undone.</value></data>
+  <data name="SectorDetails_DeleteContentsFormat" xml:space="preserve"><value>This sector and everything in it ({0}) will be deleted. The deletion can be undone right after.</value></data>
   <data name="SectorDetails_NoteCountOne" xml:space="preserve"><value>1 note</value></data>
   <data name="SectorDetails_NoteCountMany" xml:space="preserve"><value>{0} notes</value></data>
   <data name="SectorDetails_PersonCountOne" xml:space="preserve"><value>1 person</value></data>
@@ -200,5 +200,30 @@
   <data name="SketchDetail_UndoLine" xml:space="preserve"><value>Undo the last line</value></data>
   <data name="Model_DateFormat" xml:space="preserve"><value>MMMM d, yyyy</value></data>
   <data name="Model_DateTimeFormat" xml:space="preserve"><value>MMMM d, yyyy h:mm tt</value></data>
+
+  <data name="Undo_Action" xml:space="preserve"><value>Undo</value></data>
+  <data name="Undo_NoteDeleted" xml:space="preserve"><value>Note deleted</value></data>
+  <data name="Undo_VisualDeleted" xml:space="preserve"><value>Visual deleted</value></data>
+  <data name="Undo_PersonDeleted" xml:space="preserve"><value>Person deleted</value></data>
+  <data name="Undo_SectorDeleted" xml:space="preserve"><value>Sector deleted</value></data>
+  <data name="Undo_LinkRemoved" xml:space="preserve"><value>Link removed</value></data>
+  <data name="Move_Action" xml:space="preserve"><value>Move</value></data>
+  <data name="Move_Hint" xml:space="preserve"><value>Move to another sector</value></data>
+  <data name="Move_Title" xml:space="preserve"><value>Move to:</value></data>
+  <data name="Move_NoOtherSectorTitle" xml:space="preserve"><value>No other sector</value></data>
+  <data name="Move_NoOtherSectorMessage" xml:space="preserve"><value>Sectors are created in the settings.</value></data>
+  <data name="Undo_NoteMovedFormat" xml:space="preserve"><value>Note moved to {0}</value></data>
+  <data name="Undo_VisualMovedFormat" xml:space="preserve"><value>Visual moved to {0}</value></data>
+  <data name="NoteDetail_Photo" xml:space="preserve"><value>Photo</value></data>
+  <data name="NoteDetail_TakePhoto" xml:space="preserve"><value>Take a photo</value></data>
+  <data name="NoteDetail_PickPhoto" xml:space="preserve"><value>Choose a photo</value></data>
+  <data name="NoteDetail_RemovePhoto" xml:space="preserve"><value>Remove the photo</value></data>
+  <data name="NoteDetail_OpenPhoto" xml:space="preserve"><value>Open the photo full screen</value></data>
+  <data name="Photo_Close" xml:space="preserve"><value>Close</value></data>
+  <data name="Photo_ZoomHint" xml:space="preserve"><value>Pinch to zoom, double tap to enlarge</value></data>
+  <data name="Search_IncludeSensitive" xml:space="preserve"><value>Also search the sensitive notes</value></data>
+  <data name="Search_ExcludeSensitive" xml:space="preserve"><value>Stop searching the sensitive notes</value></data>
+  <data name="Search_SensitiveIncluded" xml:space="preserve"><value>Sensitive notes included in the search</value></data>
+  <data name="Search_SensitiveResult" xml:space="preserve"><value>Sensitive note</value></data>
 
 </root>

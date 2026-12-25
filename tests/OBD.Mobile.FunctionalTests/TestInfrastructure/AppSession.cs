@@ -24,6 +24,7 @@ public sealed class AppSession : IDisposable
         services.Replace(ServiceDescriptor.Singleton<TimeProvider>(Clock));
         services.Replace(ServiceDescriptor.Singleton<IAppCrashStateService>(_ => new AppCrashStateService(Root)));
         services.Replace(ServiceDescriptor.Singleton(Mailer.Object));
+        services.Replace(ServiceDescriptor.Singleton<INotePhotoStore>(_ => new NotePhotoStore(Path.Combine(Root, NotePhotoStore.FolderName))));
 
         // As PagesViewModelsExtension registers them; built here on each request so a test can open a page twice
         services.AddTransient<OnboardingViewModel>();
@@ -49,6 +50,23 @@ public sealed class AppSession : IDisposable
     public Mock<ICrashReportMailer> Mailer { get; } = new();
 
     public T Get<T>() where T : notnull => _provider.GetRequiredService<T>();
+
+    /// <summary>The photos of the notes, in the folder of this run.</summary>
+    public INotePhotoStore Photos => Get<INotePhotoStore>();
+
+    /// <summary>What the toast at the bottom of the screen says, while it offers « Annuler »; null without a toast.</summary>
+    public string? UndoToast => Get<IUndoService>().Pending?.Text;
+
+    /// <summary>The user taps « Annuler » on the toast; false when there is no toast, or nothing came back.</summary>
+    public async Task<bool> TapUndoAsync() =>
+        Get<IUndoService>().Pending is { } offer && await Get<IUndoService>().TakeBackAsync(offer);
+
+    /// <summary>The toast leaves the screen without « Annuler » being tapped.</summary>
+    public async Task LetUndoToastGoAsync()
+    {
+        if (Get<IUndoService>().Pending is { } offer)
+            await Get<IUndoService>().ExpireAsync(offer);
+    }
 
     /// <summary>The route of the last navigation the view models asked Shell for.</summary>
     public static string? LastRoute => AppPlatform.Routes.LastOrDefault();

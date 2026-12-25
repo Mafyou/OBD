@@ -111,6 +111,76 @@
     </Style>
 
     <!-- Dialogs (CommunityToolkit popups: MessagePopup, ChoicePopup) -->
+    <!-- The search among the sensitive notes (Pages/Search/SearchPage) -->
+    <Style x:Key="SearchLockButton" TargetType="Button">
+        <Setter Property="FontFamily" Value="MaterialSymbols" />
+        <Setter Property="BackgroundColor" Value="Transparent" />
+        <Setter Property="TextColor" Value="{StaticResource TextPrimary}" />
+        <Setter Property="FontSize" Value="22" />
+        <Setter Property="Padding" Value="0" />
+        <Setter Property="WidthRequest" Value="48" />
+        <Setter Property="HeightRequest" Value="48" />
+        <Setter Property="CornerRadius" Value="24" />
+        <Setter Property="VerticalOptions" Value="Center" />
+    </Style>
+
+    <Style x:Key="SearchSensitiveNotice" TargetType="Label">
+        <Setter Property="TextColor" Value="{StaticResource AccentPrimary}" />
+        <Setter Property="FontSize" Value="12" />
+        <Setter Property="Margin" Value="4,0,8,0" />
+    </Style>
+
+    <Style x:Key="SearchSensitiveMark" TargetType="Label">
+        <Setter Property="FontFamily" Value="MaterialSymbols" />
+        <Setter Property="TextColor" Value="{StaticResource TextSecondary}" />
+        <Setter Property="FontSize" Value="18" />
+        <Setter Property="VerticalOptions" Value="Center" />
+    </Style>
+
+    <!-- The photo of a note on the whole screen (Pages/Notes/PhotoPage) -->
+    <Style x:Key="PhotoCloseButton" TargetType="Button">
+        <Setter Property="BackgroundColor" Value="{StaticResource BackgroundSurface}" />
+        <Setter Property="TextColor" Value="{StaticResource TextPrimary}" />
+        <Setter Property="FontSize" Value="22" />
+        <Setter Property="Padding" Value="0" />
+        <Setter Property="WidthRequest" Value="48" />
+        <Setter Property="HeightRequest" Value="48" />
+        <Setter Property="CornerRadius" Value="24" />
+        <Setter Property="HorizontalOptions" Value="End" />
+        <Setter Property="VerticalOptions" Value="Start" />
+        <Setter Property="Margin" Value="0,12,12,0" />
+    </Style>
+
+    <Style x:Key="PhotoHint" TargetType="Label">
+        <Setter Property="TextColor" Value="{StaticResource TextSecondary}" />
+        <Setter Property="FontSize" Value="12" />
+        <Setter Property="HorizontalTextAlignment" Value="Center" />
+        <Setter Property="Margin" Value="16,8,16,16" />
+    </Style>
+
+    <!-- The photo joined to a note, in the note (Pages/Notes/NoteDetailPage) -->
+    <Style x:Key="NotePhotoFrame" TargetType="Border">
+        <Setter Property="BackgroundColor" Value="{StaticResource BackgroundSurface}" />
+        <Setter Property="StrokeThickness" Value="0" />
+        <Setter Property="StrokeShape" Value="RoundRectangle 12" />
+        <Setter Property="HeightRequest" Value="220" />
+    </Style>
+
+    <Style x:Key="NotePhotoOpenButton" TargetType="Button">
+        <Setter Property="BackgroundColor" Value="Transparent" />
+        <Setter Property="CornerRadius" Value="12" />
+        <Setter Property="Padding" Value="0" />
+    </Style>
+
+    <Style x:Key="NotePhotoButton" TargetType="Button">
+        <Setter Property="FontFamily" Value="MaterialSymbols" />
+        <Setter Property="BackgroundColor" Value="{StaticResource BackgroundSurface}" />
+        <Setter Property="TextColor" Value="{StaticResource TextPrimary}" />
+        <Setter Property="CornerRadius" Value="12" />
+        <Setter Property="HeightRequest" Value="48" />
+        <Setter Property="FontSize" Value="22" />
+    </Style>
+
     <Style x:Key="DialogSurface" TargetType="Border">
         <Setter Property="BackgroundColor" Value="{StaticResource BackgroundSurface}" />
         <Setter Property="StrokeThickness" Value="0" />

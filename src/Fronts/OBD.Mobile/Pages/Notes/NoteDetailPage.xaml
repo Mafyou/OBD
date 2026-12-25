@@ -5,6 +5,7 @@
              xmlns:models="clr-namespace:OBD.Mobile.Lib.Models;assembly=OBD.Mobile.Lib"
              xmlns:toolkit="http://schemas.microsoft.com/dotnet/2022/maui/toolkit"
              xmlns:strings="clr-namespace:OBD.Mobile.Lib.Resources.Strings;assembly=OBD.Mobile.Lib"
+             xmlns:fit="clr-namespace:OBD.Mobile.Views"
              x:Class="OBD.Mobile.Pages.Notes.NoteDetailPage"
              x:DataType="vm:NoteDetailViewModel"
              Title="{Binding PageTitle}"
@@ -39,6 +40,19 @@
                                TextColor="{StaticResource TextPrimary}"
                                LineBreakMode="WordWrap"
                                FontSize="15" />
+                    </Border>
+
+                    <!-- Photo: a tap shows it on the whole screen -->
+                    <Border Style="{StaticResource NotePhotoFrame}"
+                            fit:ScreenFit.ShortHeightRequest="120"
+                            IsVisible="{Binding HasPhoto}">
+                        <Grid>
+                            <Image Source="{Binding PhotoImage}" Aspect="AspectFill" />
+                            <!-- A button over the photo, not a tap on it: a screen reader finds it and can press it -->
+                            <Button Style="{StaticResource NotePhotoOpenButton}"
+                                    SemanticProperties.Description="{strings:Translate NoteDetail_OpenPhoto}"
+                                    Command="{Binding OpenPhotoCommand}" />
+                        </Grid>
                     </Border>
 
                     <!-- Mots-clés -->
@@ -158,12 +172,50 @@
                            BackgroundColor="Transparent" />
                 </Border>
 
+                <!-- Photo: one per note, taken now or chosen on the phone -->
+                <Border Style="{StaticResource NotePhotoFrame}"
+                        fit:ScreenFit.ShortHeightRequest="120"
+                        IsVisible="{Binding HasPhoto}"
+                        SemanticProperties.Description="{strings:Translate NoteDetail_Photo}">
+                    <Image Source="{Binding PhotoImage}" Aspect="AspectFill" />
+                </Border>
+                <Grid ColumnDefinitions="*,*" ColumnSpacing="8">
+                    <Button Grid.Column="0"
+                            Text="&#xE3B0;"
+                            Style="{StaticResource NotePhotoButton}"
+                            SemanticProperties.Description="{strings:Translate NoteDetail_TakePhoto}"
+                            ToolTipProperties.Text="{strings:Translate NoteDetail_TakePhoto}"
+                            Command="{Binding TakePhotoCommand}" />
+                    <Button Grid.Column="1"
+                            Text="&#xE410;"
+                            Style="{StaticResource NotePhotoButton}"
+                            SemanticProperties.Description="{strings:Translate NoteDetail_PickPhoto}"
+                            ToolTipProperties.Text="{strings:Translate NoteDetail_PickPhoto}"
+                            Command="{Binding PickPhotoCommand}" />
+                </Grid>
+                <Button Text="{strings:Translate NoteDetail_RemovePhoto}"
+                        Command="{Binding RemovePhotoCommand}"
+                        IsVisible="{Binding HasPhoto}"
+                        BackgroundColor="{StaticResource BackgroundSurface}"
+                        TextColor="{StaticResource TextPrimary}"
+                        CornerRadius="12"
+                        HeightRequest="48" />
+
                 <Button Text="{strings:Translate Common_Save}"
                         Command="{Binding SaveCommand}"
                         BackgroundColor="{StaticResource AccentPrimary}"
                         TextColor="{StaticResource BackgroundPrimary}"
                         CornerRadius="12"
                         Margin="0,8,0,0" />
+
+                <Button Text="{strings:Translate Move_Action}"
+                        SemanticProperties.Hint="{strings:Translate Move_Hint}"
+                        Command="{Binding MoveCommand}"
+                        IsVisible="{Binding IsNew, Converter={StaticResource InvertedBool}}"
+                        BackgroundColor="{StaticResource BackgroundSurface}"
+                        TextColor="{StaticResource TextPrimary}"
+                        CornerRadius="12"
+                        HeightRequest="48" />
 
                 <Button Text="{strings:Translate Common_Delete}"
                         Clicked="OnDeleteClicked"

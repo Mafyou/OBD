@@ -139,4 +139,192 @@ public class SearchJourneyTests
         // Assert
         search.HasNoResults.ShouldBeTrue();
     }
+
+    [Fact]
+    public async Task Search_ShouldFindADeletedNoteAgain_OnceTheDeletionIsTakenBack()
+    {
+        // Arrange
+        using var app = new AppSession();
+        var sector = new Sector { Name = "Produit" };
+        _ = await app.Get<ISectorService>().InsertAsync(sector);
+        var existing = new Note { SectorId = sector.Id, Content = "Feuille de route 2027" };
+        _ = await app.Get<INoteService>().InsertAsync(existing);
+        var search = app.Get<SearchViewModel>();
+        search.SearchQuery = "route";
+        app.Clock.Advance(TypingPause);
+        await Eventually.HappensAsync(() => search.HasResults && !search.IsSearching, "the results of the search");
+        var note = app.Get<NoteDetailViewModel>();
+        note.ApplyQueryAttributes(new Dictionary<string, object> { ["noteid"] = $"{existing.Id}", ["sectorid"] = $"{sector.Id}" });
+        await Eventually.HappensAsync(() => note.IsViewMode, "the note to load");
+        await note.DeleteCommand.ExecuteAsync(null);
+        search.SearchQuery = "route ";
+        app.Clock.Advance(TypingPause);
+        await Eventually.HappensAsync(() => search.HasNoResults && !search.IsSearching, "the search without the note");
+
+        // Act
+        _ = await app.TapUndoAsync();
+        await Eventually.HappensAsync(() => search.IsSearching, "the search to start again");
+        app.Clock.Advance(TypingPause);
+        await Eventually.HappensAsync(() => search.HasResults && !search.IsSearching, "the note back in the results");
+
+        // Assert
+        search.Results.ShouldHaveSingleItem().Id.ShouldBe(existing.Id);
+    }
+
+    private static async Task<(Note Open, Note Secret)> WriteASensitiveNoteAsync(AppSession app)
+    {
+        var sector = new Sector { Name = "Management" };
+        _ = await app.Get<ISectorService>().InsertAsync(sector);
+        var open = new Note { SectorId = sector.Id, Title = "Budget", Content = "Enveloppe du trimestre" };
+        var secret = new Note { SectorId = sector.Id, Title = "Paie", Content = "Budget des augmentations", Keywords = "rh", IsSensitive = true };
+        _ = await app.Get<INoteService>().InsertAsync(open);
+        _ = await app.Get<INoteService>().InsertAsync(secret);
+        return (open, secret);
+    }
+
+    private static async Task<SearchViewModel> SearchAsync(AppSession app, string query)
+    {
+        var search = app.Get<SearchViewModel>();
+        search.SearchQuery = query;
+        app.Clock.Advance(TypingPause);
+        await Eventually.HappensAsync(() => search.HasSearched && !search.IsSearching, "the results of the search");
+        return search;
+    }
+
+    [Fact]
+    public async Task Search_ShouldFindTheSensitiveNotes_OnceTheirCheckIsPassed()
+    {
+        // Arrange
+        using var app = new AppSession();
+        var (open, secret) = await WriteASensitiveNoteAsync(app);
+        var search = await SearchAsync(app, "budget");
+        var foundWhileLocked = search.Results.ToList();
+
+        // Act: the lock beside the search, then the fingerprint
+        await search.ToggleSensitiveCommand.ExecuteAsync(null);
+
+        // Assert
+        foundWhileLocked.ShouldHaveSingleItem().Id.ShouldBe(open.Id);
+        AppPlatform.BiometricPrompts.ShouldBe(1);
+        search.IncludesSensitive.ShouldBeTrue();
+        search.Results.Count.ShouldBe(2);
+        var found = search.Results.Single(result => result.IsSensitive);
+        found.Id.ShouldBe(secret.Id);
+        found.Title.ShouldBe("Paie");
+        found.Subtitle.ShouldBe("rh");
+        search.Results.Single(result => !result.IsSensitive).Id.ShouldBe(open.Id);
+    }
+
+    [Fact]
+    public async Task Search_ShouldKeepFindingTheSensitiveNotes_ForTheNextWordsTyped_UntilItIsLocked()
+    {
+        // Arrange
+        using var app = new AppSession();
+        var (_, secret) = await WriteASensitiveNoteAsync(app);
+        var search = await SearchAsync(app, "budget");
+        await search.ToggleSensitiveCommand.ExecuteAsync(null);
+
+        // Act
+        search.SearchQuery = "augmentations";
+        app.Clock.Advance(TypingPause);
+        await Eventually.HappensAsync(() => search.Results is [{ IsSensitive: true }] && !search.IsSearching, "the sensitive note found by another word");
+        var foundByItsWords = search.Results.Single().Id;
+        await search.OpenResultCommand.ExecuteAsync(search.Results.Single());
+
+        // Assert
+        foundByItsWords.ShouldBe(secret.Id);
+        AppPlatform.BiometricPrompts.ShouldBe(1);
+        AppSession.LastRoute.ShouldBe($"{nameof(NoteDetailPage)}?noteid={secret.Id}&sectorid={secret.SectorId}");
+    }
+
+    [Fact]
+    public async Task Search_ShouldStayLocked_WhenTheCheckFails()
+    {
+        // Arrange
+        using var app = new AppSession();
+        var (open, _) = await WriteASensitiveNoteAsync(app);
+        var search = await SearchAsync(app, "budget");
+        AppPlatform.BiometricsSucceed = false;
+
+        // Act
+        await search.ToggleSensitiveCommand.ExecuteAsync(null);
+        search.SearchQuery = "paie";
+        app.Clock.Advance(TypingPause);
+        await Eventually.HappensAsync(() => search.HasNoResults && !search.IsSearching, "the search of a word only a sensitive note holds");
+
+        // Assert
+        AppPlatform.BiometricPrompts.ShouldBe(1);
+        search.IncludesSensitive.ShouldBeFalse();
+        search.Results.ShouldBeEmpty();
+        (await SearchAsync(app, "budget")).Results.ShouldHaveSingleItem().Id.ShouldBe(open.Id);
+    }
+
+    [Fact]
+    public async Task LockedAgain_ShouldTakeTheSensitiveNotesOffTheResultsAtOnce()
+    {
+        // Arrange
+        using var app = new AppSession();
+        var (open, secret) = await WriteASensitiveNoteAsync(app);
+        var search = await SearchAsync(app, "budget");
+        await search.ToggleSensitiveCommand.ExecuteAsync(null);
+        var sensitiveResult = search.Results.Single(result => result.IsSensitive);
+
+        // Act: the lock tapped again
+        await search.ToggleSensitiveCommand.ExecuteAsync(null);
+        var shownAtOnce = search.Results.ToList();
+        await search.OpenResultCommand.ExecuteAsync(sensitiveResult);
+        await Eventually.HappensAsync(() => !search.IsSearching, "the search run again without the sensitive notes");
+
+        // Assert
+        sensitiveResult.Id.ShouldBe(secret.Id);
+        shownAtOnce.ShouldHaveSingleItem().Id.ShouldBe(open.Id);
+        search.IncludesSensitive.ShouldBeFalse();
+        search.Results.ShouldHaveSingleItem().Id.ShouldBe(open.Id);
+        AppPlatform.Routes.ShouldBeEmpty();
+        AppPlatform.BiometricPrompts.ShouldBe(1);
+    }
+
+    [Fact]
+    public async Task ClosedSearch_ShouldAskForTheCheckAgain_BeforeFindingTheSensitiveNotes()
+    {
+        // Arrange
+        using var app = new AppSession();
+        _ = await WriteASensitiveNoteAsync(app);
+        var search = await SearchAsync(app, "paie");
+        await search.ToggleSensitiveCommand.ExecuteAsync(null);
+        var foundWhileUnlocked = search.Results.Count;
+
+        // Act: the page closed, or the app left, as the page tells its view model
+        search.LockSensitive();
+        var shownAtOnce = search.Results.Count;
+        search.LockSensitive();
+        var reopened = await SearchAsync(app, "paie");
+        var foundOnceReopened = reopened.Results.Count;
+        await reopened.ToggleSensitiveCommand.ExecuteAsync(null);
+
+        // Assert
+        foundWhileUnlocked.ShouldBe(1);
+        shownAtOnce.ShouldBe(0);
+        foundOnceReopened.ShouldBe(0);
+        reopened.HasNoResults.ShouldBeFalse();
+        reopened.Results.ShouldHaveSingleItem().IsSensitive.ShouldBeTrue();
+        AppPlatform.BiometricPrompts.ShouldBe(2);
+    }
+
+    [Fact]
+    public async Task UnlockedSearch_ShouldFindNothingMore_BeforeAWordIsTyped()
+    {
+        // Arrange
+        using var app = new AppSession();
+        _ = await WriteASensitiveNoteAsync(app);
+        var search = app.Get<SearchViewModel>();
+
+        // Act
+        await search.ToggleSensitiveCommand.ExecuteAsync(null);
+
+        // Assert
+        search.IncludesSensitive.ShouldBeTrue();
+        search.Results.ShouldBeEmpty();
+        search.HasSearched.ShouldBeFalse();
+    }
 }

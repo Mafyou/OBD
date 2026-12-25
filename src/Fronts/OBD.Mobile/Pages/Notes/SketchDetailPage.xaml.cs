@@ -126,7 +126,7 @@ public partial class SketchDetailsPage : ContentPage
     {
         var popup = new ConfirmPopup(
             AppResources.GetString("SketchDetail_DeleteTitle"),
-            AppResources.GetString("Common_IrreversibleAction"),
+            AppResources.GetString("Common_UndoableDeletion"),
             confirmText: AppResources.GetString("Common_Delete"),
             isDanger: true);
         var result = await Dialogs.ConfirmAsync(popup);

@@ -1,7 +1,7 @@
 namespace OBD.Mobile.ViewModels;
 
 [QueryProperty(nameof(SectorId), "sectorid")]
-public partial class NotesSectorViewModel(ISectorService sectorService, INoteService noteService) : ObservableObject
+public partial class NotesSectorViewModel(ISectorService sectorService, INoteService noteService, IUndoService undoService) : ObservableObject
 {
     [ObservableProperty]
     public partial string SectorName { get; set; } = string.Empty;
@@ -15,14 +15,27 @@ public partial class NotesSectorViewModel(ISectorService sectorService, INoteSer
     // The page is shared by every sector: a sector opened right after another must not get the notes of the first
     private readonly LatestRequest _latestLoad = new();
     private int _sectorId;
+    private bool _isFollowingUndo;
 
     public int SectorId
     {
         set
         {
             _sectorId = value;
+            FollowUndo();
             _ = LoadAsync(value, _latestLoad.Next());
         }
+    }
+
+    // « Annuler » on the toast brings a note back under the list: it reads its sector again. From the first sector shown
+    // on: before that, the page has nothing on screen to bring up to date.
+    private void FollowUndo()
+    {
+        if (_isFollowingUndo)
+            return;
+
+        _isFollowingUndo = true;
+        undoService.TakenBack += () => _ = LoadAsync(_sectorId, _latestLoad.Next());
     }
 
     private async Task LoadAsync(int id, CancellationToken stoppingToken)

@@ -31,6 +31,23 @@ public class NoteTests : IDisposable
         new Note { Title = title, Content = content, Keywords = keywords }.IsBlank.ShouldBe(expected);
 
     [Fact]
+    public void IsBlank_ShouldBeFalse_ForANoteThatOnlyHoldsAPhoto() =>
+        new Note { Photo = "a.jpg" }.IsBlank.ShouldBeFalse();
+
+    [Fact]
+    public void Photo_ShouldBeEmpty_ForANoteWrittenBeforePhotosExisted() =>
+        // What the database gives for a row written by a version without the column
+        new Note { Photo = null! }.Photo.ShouldBeEmpty();
+
+    [Theory]
+    [InlineData("", "", "a.jpg", "📷 Photo")]
+    [InlineData("", "Des mots", "a.jpg", "Des mots")]
+    [InlineData("Un titre", "", "a.jpg", "Un titre")]
+    [InlineData("", "", "", "")]
+    public void DisplayText_ShouldNameANoteThatOnlyHoldsAPhoto(string title, string content, string photo, string expected) =>
+        new Note { Title = title, Content = content, Photo = photo }.DisplayText.ShouldBe(expected);
+
+    [Fact]
     public void VisualNames_ShouldTellApartTheVisualsOfTheSameName()
     {
         var day = new DateTime(2026, 3, 3, 14, 5, 0, DateTimeKind.Local).ToUniversalTime();

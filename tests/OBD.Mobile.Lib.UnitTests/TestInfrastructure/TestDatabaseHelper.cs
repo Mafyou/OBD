@@ -12,6 +12,16 @@ public static class TestDatabaseHelper
         return db;
     }
 
+    /// <summary>The photos of the notes, in a temp folder of its own.</summary>
+    public static NotePhotoStore CreatePhotoStore() =>
+        new(Path.Combine(Path.GetTempPath(), $"obd-tests-photos-{Guid.NewGuid():N}"));
+
+    public static NoteService Notes(DatabaseContext db, INotePhotoStore? photos = null) => new(db, photos ?? CreatePhotoStore());
+
+    public static SectorService Sectors(DatabaseContext db, INotePhotoStore? photos = null) => new(db, photos ?? CreatePhotoStore());
+
+    public static DataExportService Export(DatabaseContext db, INotePhotoStore? photos = null) => new(db, photos ?? CreatePhotoStore());
+
     public static async Task<(Sector sector, Note note, Person person)> SeedBasicDataAsync(DatabaseContext db)
     {
         var sector = new Sector { Name = "Engineering" };

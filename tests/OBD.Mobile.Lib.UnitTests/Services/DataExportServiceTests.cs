@@ -11,7 +11,7 @@ public class DataExportServiceTests
         var db = await TestDatabaseHelper.CreateCleanDatabaseContextAsync();
         _ = await TestDatabaseHelper.SeedBasicDataAsync(db);
 
-        var result = await new DataExportService(db).HasSensitiveNotesAsync();
+        var result = await TestDatabaseHelper.Export(db).HasSensitiveNotesAsync();
 
         result.ShouldBeFalse();
     }
@@ -22,7 +22,7 @@ public class DataExportServiceTests
         var db = await TestDatabaseHelper.CreateCleanDatabaseContextAsync();
         _ = await db.InsertAsync(new Note { Title = "Salary", IsSensitive = true });
 
-        var result = await new DataExportService(db).HasSensitiveNotesAsync();
+        var result = await TestDatabaseHelper.Export(db).HasSensitiveNotesAsync();
 
         result.ShouldBeTrue();
     }
@@ -32,7 +32,7 @@ public class DataExportServiceTests
     {
         var db = await TestDatabaseHelper.CreateCleanDatabaseContextAsync();
 
-        var result = await new DataExportService(db).HasSensitiveNotesAsync();
+        var result = await TestDatabaseHelper.Export(db).HasSensitiveNotesAsync();
 
         result.ShouldBeFalse();
     }
@@ -132,16 +132,66 @@ public class DataExportServiceTests
         json.ShouldContain("\"Text\"");
     }
 
-    private static async Task<(DataExport Export, ZipArchive Archive)> ExportAsync(DatabaseContext db, bool includeSensitive)
+    private static async Task<(DataExport Export, ZipArchive Archive)> ExportAsync(DatabaseContext db, bool includeSensitive, INotePhotoStore? photos = null)
     {
         var stoppingToken = TestContext.Current.CancellationToken;
         var file = new MemoryStream();
-        await new DataExportService(db).WriteArchiveAsync(file, includeSensitive, stoppingToken);
+        await TestDatabaseHelper.Export(db, photos).WriteArchiveAsync(file, includeSensitive, stoppingToken);
 
         file.Position = 0;
         var archive = new ZipArchive(file, ZipArchiveMode.Read);
         await using var data = await archive.GetEntry(DataExportService.DataFileName)!.OpenAsync(stoppingToken);
         var export = await JsonSerializer.DeserializeAsync(data, DataExportJsonContext.Default.DataExport, stoppingToken);
         return (export!, archive);
+    }
+
+    [Fact]
+    public async Task WriteArchiveAsync_ShouldWriteThePhotoOfANoteBesideItsWords()
+    {
+        var db = await TestDatabaseHelper.CreateCleanDatabaseContextAsync();
+        var photos = TestDatabaseHelper.CreatePhotoStore();
+        var note = new Note { Title = "Badge", Content = "Porte B", Photo = await photos.SaveAsync(new MemoryStream(PngBytes), TestContext.Current.CancellationToken) };
+        _ = await db.InsertAsync(note);
+
+        var (export, archive) = await ExportAsync(db, includeSensitive: false, photos);
+
+        var exported = export.Notes.ShouldHaveSingleItem();
+        exported.Content.ShouldBe("Porte B");
+        exported.Image.ShouldBe($"{DataExportService.PhotoFolder}/{note.Id}.png");
+        await using var image = await archive.GetEntry(exported.Image!)!.OpenAsync(TestContext.Current.CancellationToken);
+        using var copy = new MemoryStream();
+        await image.CopyToAsync(copy, TestContext.Current.CancellationToken);
+        copy.ToArray().ShouldBe(PngBytes);
+    }
+
+    [Fact]
+    public async Task WriteArchiveAsync_ShouldLeaveOutThePhotoOfASensitiveNote_WhenNotIncluded()
+    {
+        var db = await TestDatabaseHelper.CreateCleanDatabaseContextAsync();
+        var photos = TestDatabaseHelper.CreatePhotoStore();
+        var secret = new Note { Title = "Paie", IsSensitive = true, Photo = await photos.SaveAsync(new MemoryStream(PngBytes), TestContext.Current.CancellationToken) };
+        _ = await db.InsertAsync(secret);
+
+        var (without, archiveWithout) = await ExportAsync(db, includeSensitive: false, photos);
+        var (with, archiveWith) = await ExportAsync(db, includeSensitive: true, photos);
+
+        without.Notes.ShouldBeEmpty();
+        archiveWithout.Entries.ShouldNotContain(e => e.FullName.StartsWith(DataExportService.PhotoFolder));
+        with.Notes.ShouldHaveSingleItem().Image.ShouldBe($"{DataExportService.PhotoFolder}/{secret.Id}.png");
+        archiveWith.Entries.ShouldContain(e => e.FullName == $"{DataExportService.PhotoFolder}/{secret.Id}.png");
+    }
+
+    [Fact]
+    public async Task WriteArchiveAsync_ShouldExportTheWordsAlone_WhenThePhotoOfANoteIsGone()
+    {
+        var db = await TestDatabaseHelper.CreateCleanDatabaseContextAsync();
+        _ = await db.InsertAsync(new Note { Title = "Badge", Content = "Porte B", Photo = "gone.jpg" });
+
+        var (export, archive) = await ExportAsync(db, includeSensitive: false);
+
+        var exported = export.Notes.ShouldHaveSingleItem();
+        exported.Content.ShouldBe("Porte B");
+        exported.Image.ShouldBeNull();
+        archive.Entries.ShouldNotContain(e => e.FullName.StartsWith(DataExportService.PhotoFolder));
     }
 }

@@ -15,10 +15,10 @@ public sealed class SectorContentsTests : IDisposable
         new SectorContents(notes, persons).IsEmpty.ShouldBe(expected);
 
     [Theory]
-    [InlineData(0, 0, "Cette action est irréversible.")]
-    [InlineData(1, 0, "Ce secteur et tout son contenu (1 note) seront supprimés. Cette action est irréversible.")]
-    [InlineData(0, 1, "Ce secteur et tout son contenu (1 personne) seront supprimés. Cette action est irréversible.")]
-    [InlineData(3, 2, "Ce secteur et tout son contenu (3 notes et 2 personnes) seront supprimés. Cette action est irréversible.")]
+    [InlineData(0, 0, "La suppression peut être annulée juste après.")]
+    [InlineData(1, 0, "Ce secteur et tout son contenu (1 note) seront supprimés. La suppression peut être annulée juste après.")]
+    [InlineData(0, 1, "Ce secteur et tout son contenu (1 personne) seront supprimés. La suppression peut être annulée juste après.")]
+    [InlineData(3, 2, "Ce secteur et tout son contenu (3 notes et 2 personnes) seront supprimés. La suppression peut être annulée juste après.")]
     public void DeleteMessage_ShouldSayHowManyNotesAndPeopleGo_InFrench(int notes, int persons, string expected)
     {
         AppResources.Culture = CultureInfo.GetCultureInfo("fr-FR");
@@ -27,10 +27,10 @@ public sealed class SectorContentsTests : IDisposable
     }
 
     [Theory]
-    [InlineData(0, 0, "This action cannot be undone.")]
-    [InlineData(1, 1, "This sector and everything in it (1 note and 1 person) will be deleted. This action cannot be undone.")]
-    [InlineData(4, 0, "This sector and everything in it (4 notes) will be deleted. This action cannot be undone.")]
-    [InlineData(0, 5, "This sector and everything in it (5 people) will be deleted. This action cannot be undone.")]
+    [InlineData(0, 0, "The deletion can be undone right after.")]
+    [InlineData(1, 1, "This sector and everything in it (1 note and 1 person) will be deleted. The deletion can be undone right after.")]
+    [InlineData(4, 0, "This sector and everything in it (4 notes) will be deleted. The deletion can be undone right after.")]
+    [InlineData(0, 5, "This sector and everything in it (5 people) will be deleted. The deletion can be undone right after.")]
     public void DeleteMessage_ShouldSayHowManyNotesAndPeopleGo_InEnglish(int notes, int persons, string expected)
     {
         AppResources.Culture = CultureInfo.GetCultureInfo("en-US");

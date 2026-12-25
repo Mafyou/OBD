@@ -20,7 +20,7 @@ public sealed class TempWorkspace : IDisposable
 
     /// <summary>
     /// The services of the app wired as <see cref="ServicesExtension.AddServices"/> does, with the database and the
-    /// crash files in this folder instead of <c>FileSystem.AppDataDirectory</c> (not available off a phone).
+    /// crash files and the photos in this folder instead of <c>FileSystem.AppDataDirectory</c> (not available off a phone).
     /// </summary>
     public ServiceProvider BuildServices()
     {
@@ -29,6 +29,7 @@ public sealed class TempWorkspace : IDisposable
         services.AddSingleton(_ => new DatabaseContext(DatabasePath));
         services.AddTransient<DataSeeder>();
         services.Replace(ServiceDescriptor.Singleton<IAppCrashStateService>(_ => new AppCrashStateService(Root)));
+        services.Replace(ServiceDescriptor.Singleton<INotePhotoStore>(_ => new NotePhotoStore(Path.Combine(Root, NotePhotoStore.FolderName))));
         return services.BuildServiceProvider(new ServiceProviderOptions { ValidateOnBuild = true, ValidateScopes = true });
     }
 

@@ -180,4 +180,70 @@ public class SketchJourneyTests
         page.ApplyQueryAttributes(new Dictionary<string, object> { ["noteid"] = $"{noteId}", ["sectorid"] = $"{sectorId}" });
         return page;
     }
+
+    [Fact]
+    public async Task DeletedSketch_ShouldComeBackWithItsDrawing_WhenTheUserTapsUndoOnTheToast()
+    {
+        // Arrange
+        using var app = new AppSession();
+        var sector = new Sector { Name = "Design" };
+        _ = await app.Get<ISectorService>().InsertAsync(sector);
+        var drawn = OpenSketch(app, noteId: 0, sector.Id);
+        drawn.Note.Title = "Plan des bureaux";
+        using (MemoryStream drawing = new(PngBytes))
+            await drawn.SaveAsync(drawing);
+        var text = new Note { SectorId = sector.Id, Content = "Voir #plan" };
+        _ = await app.Get<INoteService>().InsertAsync(text);
+        _ = await app.Get<INoteLinkService>().InsertAsync(new NoteLink { NoteId = text.Id, Word = "plan", SketchId = drawn.Note.Id });
+        var sketch = OpenSketch(app, drawn.Note.Id, sector.Id);
+        await Eventually.HappensAsync(() => sketch.IsViewMode, "the sketch to load");
+
+        // Act
+        await sketch.DeleteCommand.ExecuteAsync(null);
+        var toast = app.UndoToast;
+        var whileDeleted = await app.Get<INoteService>().GetAsync(drawn.Note.Id);
+        var undone = await app.TapUndoAsync();
+
+        // Assert
+        toast.ShouldBe(AppResources.GetString("Undo_VisualDeleted"));
+        whileDeleted.ShouldBeNull();
+        undone.ShouldBeTrue();
+        var back = (await app.Get<INoteService>().GetAsync(drawn.Note.Id)).ShouldNotBeNull();
+        back.Type.ShouldBe(TypeNote.Sketch);
+        back.Title.ShouldBe("Plan des bureaux");
+        Convert.FromBase64String(back.Content).ShouldBe(PngBytes);
+        (await app.Get<INoteLinkService>().GetByNoteAsync(text.Id)).ShouldHaveSingleItem().SketchId.ShouldBe(drawn.Note.Id);
+    }
+
+    [Fact]
+    public async Task MovedSketch_ShouldKeepItsDrawing_AndComeBack_WhenTheUserTapsUndoOnTheToast()
+    {
+        // Arrange
+        using var app = new AppSession();
+        var design = new Sector { Name = "Design" };
+        var product = new Sector { Name = "Produit" };
+        _ = await app.Get<ISectorService>().InsertAsync(design);
+        _ = await app.Get<ISectorService>().InsertAsync(product);
+        var drawn = OpenSketch(app, noteId: 0, design.Id);
+        drawn.Note.Title = "Plan des bureaux";
+        using (MemoryStream drawing = new(PngBytes))
+            await drawn.SaveAsync(drawing);
+        var sketch = OpenSketch(app, drawn.Note.Id, design.Id);
+        await Eventually.HappensAsync(() => sketch.IsViewMode, "the sketch to load");
+        AppPlatform.ChooseAnswer = (_, choices) => choices.Single();
+
+        // Act
+        await sketch.MoveCommand.ExecuteAsync(null);
+        var toast = app.UndoToast;
+        var moved = (await app.Get<INoteService>().GetAsync(drawn.Note.Id)).ShouldNotBeNull();
+        var undone = await app.TapUndoAsync();
+
+        // Assert
+        toast.ShouldBe(AppResources.GetString("Undo_VisualMovedFormat", "Produit"));
+        moved.SectorId.ShouldBe(product.Id);
+        Convert.FromBase64String(moved.Content).ShouldBe(PngBytes);
+        undone.ShouldBeTrue();
+        sketch.Note.SectorId.ShouldBe(design.Id);
+        (await app.Get<INoteService>().GetAsync(drawn.Note.Id)).ShouldNotBeNull().SectorId.ShouldBe(design.Id);
+    }
 }

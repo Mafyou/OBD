@@ -4,8 +4,11 @@ public partial class ParametersViewModel(
     ISectorService sectorService,
     IWorkHabitsService workHabitsService,
     IPersonService personService,
-    IDataExportService dataExportService) : ObservableObject
+    IDataExportService dataExportService,
+    IUndoService undoService) : ObservableObject
 {
+    private bool _isFollowingUndo;
+
     [ObservableProperty]
     public partial ObservableCollection<Sector> Sectors { get; set; } = [];
 
@@ -33,6 +36,13 @@ public partial class ParametersViewModel(
     private async Task LoadAsync(CancellationToken stoppingToken)
     {
         IsLoading = true;
+        // « Annuler » on the toast brings a sector back, its people with it: the lists are read again, once they were shown
+        if (!_isFollowingUndo)
+        {
+            _isFollowingUndo = true;
+            undoService.TakenBack += () => _ = ReloadListsAsync();
+        }
+
         // A failed read left the page loading for good
         try
         {
@@ -46,6 +56,16 @@ public partial class ParametersViewModel(
         {
             IsLoading = false;
         }
+    }
+
+    // Only the lists: the work habits being typed stay as they are. The manager is the one on screen, or the one the
+    // notebook got back with a sector when none is chosen.
+    private async Task ReloadListsAsync()
+    {
+        var managerId = SelectedManager?.Id ?? (await workHabitsService.GetAsync())?.ManagerId ?? 0;
+        Sectors = [.. await sectorService.GetAllAsync()];
+        Persons = [.. await personService.GetAllAsync()];
+        SelectedManager = Persons.FirstOrDefault(p => p.Id == managerId);
     }
 
     [RelayCommand]
