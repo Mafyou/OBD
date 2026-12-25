@@ -19,6 +19,8 @@ public class ServiceRegistrationTests
             provider.GetRequiredService<INoteLinkService>(),
             provider.GetRequiredService<IWorkHabitsService>(),
             provider.GetRequiredService<IDataExportService>(),
+            provider.GetRequiredService<IUndoService>(),
+            provider.GetRequiredService<INotePhotoStore>(),
             provider.GetRequiredService<IAppCrashStateService>(),
             provider.GetRequiredService<ICrashReportMailer>(),
             provider.GetRequiredService<IShakeDetectionService>(),

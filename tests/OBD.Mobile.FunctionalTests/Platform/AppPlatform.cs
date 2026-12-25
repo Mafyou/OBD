@@ -36,6 +36,12 @@ public static class AppPlatform
 
     public static Func<Task<List<FileResult>>> PickPhotos { get; set; } = () => Task.FromResult<List<FileResult>>([]);
 
+    /// <summary>The photo the camera gives for a note; null when the user gives up.</summary>
+    public static Func<Task<Stream?>> TakeNotePhoto { get; set; } = () => Task.FromResult<Stream?>(null);
+
+    /// <summary>The photo the user chooses on the phone for a note; null when they give up.</summary>
+    public static Func<Task<Stream?>> PickNotePhoto { get; set; } = () => Task.FromResult<Stream?>(null);
+
     public static void Reset(string cacheDirectory)
     {
         Routes.Clear();
@@ -51,5 +57,7 @@ public static class AppPlatform
         CacheDirectory = cacheDirectory;
         CapturePhoto = () => Task.FromResult<FileResult?>(null);
         PickPhotos = () => Task.FromResult<List<FileResult>>([]);
+        TakeNotePhoto = () => Task.FromResult<Stream?>(null);
+        PickNotePhoto = () => Task.FromResult<Stream?>(null);
     }
 }

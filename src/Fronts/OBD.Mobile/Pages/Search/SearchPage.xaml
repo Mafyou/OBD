@@ -16,11 +16,35 @@
 
     <Grid RowDefinitions="Auto,*">
 
-        <SearchBar x:Name="MainSearchBar"
-                   Grid.Row="0"
-                   Text="{Binding SearchQuery}"
-                   Placeholder="{strings:Translate Search_Placeholder}"
-                   Margin="16,8" />
+        <Grid Grid.Row="0" ColumnDefinitions="*,Auto" RowDefinitions="Auto,Auto" Margin="16,8,8,8">
+            <SearchBar x:Name="MainSearchBar"
+                       Grid.Column="0"
+                       Text="{Binding SearchQuery}"
+                       Placeholder="{strings:Translate Search_Placeholder}" />
+
+            <!-- The sensitive notes: searched only once their check is passed, and until the lock is closed again -->
+            <Button Grid.Column="1"
+                    Style="{StaticResource SearchLockButton}"
+                    Text="&#xE897;"
+                    SemanticProperties.Description="{strings:Translate Search_IncludeSensitive}"
+                    ToolTipProperties.Text="{strings:Translate Search_IncludeSensitive}"
+                    Command="{Binding ToggleSensitiveCommand}">
+                <Button.Triggers>
+                    <DataTrigger TargetType="Button" Binding="{Binding IncludesSensitive}" Value="True">
+                        <Setter Property="Text" Value="&#xE898;" />
+                        <Setter Property="TextColor" Value="{StaticResource AccentPrimary}" />
+                        <Setter Property="SemanticProperties.Description" Value="{strings:Translate Search_ExcludeSensitive}" />
+                        <Setter Property="ToolTipProperties.Text" Value="{strings:Translate Search_ExcludeSensitive}" />
+                    </DataTrigger>
+                </Button.Triggers>
+            </Button>
+
+            <Label Grid.Row="1"
+                   Grid.ColumnSpan="2"
+                   Style="{StaticResource SearchSensitiveNotice}"
+                   Text="{strings:Translate Search_SensitiveIncluded}"
+                   IsVisible="{Binding IncludesSensitive}" />
+        </Grid>
 
         <Grid Grid.Row="1">
 
@@ -51,15 +75,22 @@
                                     Command="{Binding Source={RelativeSource AncestorType={x:Type vm:SearchViewModel}}, Path=OpenResultCommand}"
                                     CommandParameter="{Binding .}" />
                             </Border.GestureRecognizers>
-                            <VerticalStackLayout Spacing="2">
-                                <Label Text="{Binding Title}"
-                                       FontFamily="GeistSemiBold"
-                                       FontSize="15"
-                                       TextColor="{StaticResource TextPrimary}" />
-                                <Label Text="{Binding Subtitle}"
-                                       FontSize="13"
-                                       TextColor="{StaticResource TextSecondary}" />
-                            </VerticalStackLayout>
+                            <Grid ColumnDefinitions="*,Auto" ColumnSpacing="12">
+                                <VerticalStackLayout Grid.Column="0" Spacing="2">
+                                    <Label Text="{Binding Title}"
+                                           FontFamily="GeistSemiBold"
+                                           FontSize="15"
+                                           TextColor="{StaticResource TextPrimary}" />
+                                    <Label Text="{Binding Subtitle}"
+                                           FontSize="13"
+                                           TextColor="{StaticResource TextSecondary}" />
+                                </VerticalStackLayout>
+                                <Label Grid.Column="1"
+                                       Style="{StaticResource SearchSensitiveMark}"
+                                       Text="&#xE897;"
+                                       SemanticProperties.Description="{strings:Translate Search_SensitiveResult}"
+                                       IsVisible="{Binding IsSensitive}" />
+                            </Grid>
                         </Border>
                     </DataTemplate>
                 </CollectionView.ItemTemplate>

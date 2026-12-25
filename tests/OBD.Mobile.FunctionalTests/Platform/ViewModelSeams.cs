@@ -25,6 +25,8 @@ public sealed class FakePreferences
 {
     public void Set<T>(string key, T value) => AppPlatform.Preferences[key] = value;
 
+    public void Remove(string key) => AppPlatform.Preferences.Remove(key);
+
     public T Get<T>(string key, T defaultValue) =>
         AppPlatform.Preferences.TryGetValue(key, out var value) && value is T typed ? typed : defaultValue;
 }

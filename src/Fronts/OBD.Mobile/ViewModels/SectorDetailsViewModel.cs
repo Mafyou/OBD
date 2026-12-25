@@ -1,7 +1,7 @@
 namespace OBD.Mobile.ViewModels;
 
 [QueryProperty(nameof(SectorId), "id")]
-public partial class SectorDetailsViewModel(ISectorService sectorService) : ObservableObject
+public partial class SectorDetailsViewModel(ISectorService sectorService, IUndoService undoService) : ObservableObject
 {
     [ObservableProperty]
     public partial Sector Sector { get; set; } = new();
@@ -64,7 +64,9 @@ public partial class SectorDetailsViewModel(ISectorService sectorService) : Obse
     [RelayCommand]
     private async Task DeleteAsync(CancellationToken stoppingToken)
     {
-        await sectorService.DeleteAsync(Sector);
+        var deletion = await sectorService.TakeAsync(Sector);
         await Shell.Current.GoToAsync("..");
+        // Said over the list the sector left, with the way back for it and all it held
+        await undoService.OfferAsync(AppResources.GetString("Undo_SectorDeleted"), deletion);
     }
 }

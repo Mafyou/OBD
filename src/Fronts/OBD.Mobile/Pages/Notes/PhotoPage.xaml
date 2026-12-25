@@ -1,0 +1,31 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<ContentPage xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
+             xmlns:strings="clr-namespace:OBD.Mobile.Lib.Resources.Strings;assembly=OBD.Mobile.Lib"
+             x:Class="OBD.Mobile.Pages.Notes.PhotoPage"
+             Title="{strings:Translate NoteDetail_Photo}"
+             Shell.NavBarIsVisible="False"
+             Shell.TabBarIsVisible="False"
+             BackgroundColor="{StaticResource BackgroundSensitive}">
+
+    <!-- The photo of a note on the whole screen: pinched to zoom, moved once zoomed, a double tap to zoom or back -->
+    <Grid RowDefinitions="*,Auto">
+
+        <!-- Clipped: zoomed in, the photo stays in its frame instead of spreading over the hint below -->
+        <Grid x:Name="Stage" Grid.Row="0" IsClippedToBounds="True" />
+
+        <!-- The way out besides the Back key, which an iPhone does not have -->
+        <Button Grid.Row="0"
+                Text="&#xE5CD;"
+                SemanticProperties.Description="{strings:Translate Photo_Close}"
+                ToolTipProperties.Text="{strings:Translate Photo_Close}"
+                FontFamily="MaterialSymbols"
+                Clicked="OnCloseClicked"
+                Style="{StaticResource PhotoCloseButton}" />
+
+        <Label Grid.Row="1"
+               Text="{strings:Translate Photo_ZoomHint}"
+               Style="{StaticResource PhotoHint}" />
+    </Grid>
+
+</ContentPage>

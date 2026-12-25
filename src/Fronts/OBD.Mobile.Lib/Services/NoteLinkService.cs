@@ -9,6 +9,18 @@ public class NoteLinkService(DatabaseContext db) : INoteLinkService
 
     public Task<int> DeleteAsync(NoteLink link) => db.DeleteAsync(link);
 
+    public async Task<UndoableChange?> TakeAsync(NoteLink link)
+    {
+        if (await db.DeleteAsync(link) is 0)
+            return null;
+
+        return new UndoableChange(async () =>
+        {
+            await db.RunInTransactionAsync(conn => RowRestore.PutBackLinks(conn, [link]));
+            return await db.GetAsync<NoteLink>(link.Id) is not null;
+        });
+    }
+
     public async Task DropDeadAsync(Note note)
     {
         var words = HashtagParser.Words(note.Content);

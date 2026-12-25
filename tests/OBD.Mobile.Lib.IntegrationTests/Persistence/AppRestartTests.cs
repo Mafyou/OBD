@@ -143,4 +143,90 @@ public class AppRestartTests
         later.GetLastCrashDetails().ShouldBeNull();
         Directory.EnumerateFiles(workspace.Root).ShouldBeEmpty();
     }
+
+    [Fact]
+    public async Task PhotoOfANote_ShouldSurviveAnAppRestart_AndTheOnesLeftBehindGoAtTheNextLaunch()
+    {
+        // Arrange
+        using var workspace = new TempWorkspace();
+        int noteId;
+        string photo, leftBehind;
+        using (var firstRun = workspace.BuildServices())
+        {
+            var photos = firstRun.GetRequiredService<INotePhotoStore>();
+            photo = await photos.SaveAsync(new MemoryStream([0xFF, 0xD8, 1, 2]), TestContext.Current.CancellationToken);
+            // Chosen for a note that was never saved
+            leftBehind = await photos.SaveAsync(new MemoryStream([0xFF, 0xD8, 3, 4]), TestContext.Current.CancellationToken);
+            var note = new Note { Title = "Badge", Photo = photo };
+            _ = await firstRun.GetRequiredService<INoteService>().InsertAsync(note);
+            noteId = note.Id;
+        }
+
+        // Act
+        TempWorkspace.SimulateAppRestart();
+        using var secondRun = workspace.BuildServices();
+        var swept = await secondRun.GetRequiredService<INoteService>().SweepPhotosAsync();
+
+        // Assert
+        swept.ShouldBe(1);
+        var saved = (await secondRun.GetRequiredService<INoteService>().GetAsync(noteId)).ShouldNotBeNull();
+        saved.Photo.ShouldBe(photo);
+        var store = secondRun.GetRequiredService<INotePhotoStore>();
+        File.ReadAllBytes(store.PathOf(saved.Photo)).ShouldBe(new byte[] { 0xFF, 0xD8, 1, 2 });
+        store.Exists(leftBehind).ShouldBeFalse();
+    }
+
+    /// <summary>The notes table as version 3.2 wrote it, before a note could hold a photo.</summary>
+    [Table("Note")]
+    private sealed class NoteOf32
+    {
+        [PrimaryKey, AutoIncrement] public int Id { get; set; }
+        public int SectorId { get; set; }
+        public TypeNote Type { get; set; }
+        public string Title { get; set; } = string.Empty;
+        public string Content { get; set; } = string.Empty;
+        public string Keywords { get; set; } = string.Empty;
+        public bool IsSensitive { get; set; }
+        public DateTime CreatedAt { get; set; } = DateTime.UtcNow;
+    }
+
+    [Fact]
+    public async Task Notebook_WrittenBeforePhotosExisted_ShouldBeReadAsItWas_AndTakeAPhoto()
+    {
+        // Arrange: the database of the installed version, without the Photo column
+        using var workspace = new TempWorkspace();
+        var writtenAt = new DateTime(2026, 3, 3, 14, 5, 0, DateTimeKind.Utc);
+        var old = new SQLiteAsyncConnection(workspace.DatabasePath, SQLiteOpenFlags.ReadWrite | SQLiteOpenFlags.Create | SQLiteOpenFlags.SharedCache);
+        _ = await old.CreateTableAsync<NoteOf32>();
+        _ = await old.InsertAsync(new NoteOf32 { SectorId = 4, Title = "Accès", Content = "Voir #plan", Keywords = "badge", CreatedAt = writtenAt });
+        _ = await old.InsertAsync(new NoteOf32 { SectorId = 4, Type = TypeNote.Sketch, Title = "plan", Content = Convert.ToBase64String([1, 2, 3]), IsSensitive = true, CreatedAt = writtenAt });
+        (await old.ExecuteScalarAsync<int>("SELECT COUNT(*) FROM pragma_table_info('Note') WHERE name = 'Photo'")).ShouldBe(0);
+        TempWorkspace.SimulateAppRestart();
+
+        // Act: the new version opens it
+        using var provider = workspace.BuildServices();
+        var notes = provider.GetRequiredService<INoteService>();
+        var listed = await notes.GetBySectorAsync(4);
+        var sensitive = await notes.GetSensitiveAsync();
+        var note = (await notes.GetAsync(listed.ShouldHaveSingleItem().Id)).ShouldNotBeNull();
+        var swept = await notes.SweepPhotosAsync();
+        note.Photo = await provider.GetRequiredService<INotePhotoStore>().SaveAsync(new MemoryStream([0xFF, 0xD8, 1]), TestContext.Current.CancellationToken);
+        _ = await notes.UpdateAsync(note);
+
+        // Assert: nothing lost, nothing twice
+        swept.ShouldBe(0);
+        listed.ShouldHaveSingleItem().Photo.ShouldBeEmpty();
+        note.Title.ShouldBe("Accès");
+        note.Content.ShouldBe("Voir #plan");
+        note.Keywords.ShouldBe("badge");
+        note.SectorId.ShouldBe(4);
+        note.CreatedAt.ShouldBe(writtenAt);
+        var sketch = (await notes.GetAsync(sensitive.ShouldHaveSingleItem().Id)).ShouldNotBeNull();
+        sketch.Photo.ShouldBeEmpty();
+        sketch.IsSensitive.ShouldBeTrue();
+        Convert.FromBase64String(sketch.Content).ShouldBe(new byte[] { 1, 2, 3 });
+        var all = await provider.GetRequiredService<DatabaseContext>().GetAllAsync<Note>();
+        all.Count.ShouldBe(2);
+        all.Single(n => n.Id == note.Id).Photo.ShouldBe(note.Photo);
+    }
 }

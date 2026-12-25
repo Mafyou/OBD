@@ -5,12 +5,17 @@ public partial class App : Application
     private readonly IAppCrashStateService _crashStateService;
     private readonly ICrashReportMailer _crashReportMailer;
     private readonly IShakeDetectionService _shakeDetectionService;
+    private readonly INoteService _noteService;
+    private bool _hasSweptPhotos;
 
     public App(
         IAppCrashStateService crashStateService,
         ICrashReportMailer crashReportMailer,
-        IShakeDetectionService shakeDetectionService)
+        IShakeDetectionService shakeDetectionService,
+        IUndoService undoService,
+        INoteService noteService)
     {
+        _noteService = noteService;
         _crashStateService = crashStateService;
         _crashReportMailer = crashReportMailer;
         _shakeDetectionService = shakeDetectionService;
@@ -22,6 +27,7 @@ public partial class App : Application
         AppDomain.CurrentDomain.UnhandledException += OnUnhandledException;
         TaskScheduler.UnobservedTaskException += OnUnobservedTaskException;
         _shakeDetectionService.DoubleShakeDetected += OnDoubleShakeDetected;
+        UndoToast.Attach(undoService);
     }
 
     protected override Window CreateWindow(IActivationState? activationState)
@@ -56,6 +62,30 @@ public partial class App : Application
 
         if (!string.IsNullOrWhiteSpace(pendingCrashDetails))
             _ = SendPendingCrashReportAsync(pendingCrashDetails);
+
+        // Once per process, before a note is opened: later, a photo just taken for a note not saved yet, or the one
+        // of a note that « Annuler » can still bring back, is held by no note either
+        if (!_hasSweptPhotos)
+        {
+            _hasSweptPhotos = true;
+            _ = SweepPhotosAsync();
+        }
+    }
+
+    private async Task SweepPhotosAsync()
+    {
+        try
+        {
+            await PhotoSource.ForgetLeftoversAsync();
+            await Task.Run(_noteService.SweepPhotosAsync);
+
+            // The copies the camera and the picker handed over, left by an app closed before they were read
+            _ = await Task.Run(() => PickedPhotos.Sweep(Path.Combine(FileSystem.CacheDirectory, PickedPhotos.EssentialsFolder)));
+        }
+        catch (Exception)
+        {
+            // The photos left behind wait for the next launch
+        }
     }
 
     protected override void OnSleep()

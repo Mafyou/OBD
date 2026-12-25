@@ -22,15 +22,42 @@ public class PersonService(DatabaseContext db) : IPersonService
 
     public Task<int> UpdateAsync(Person person) => db.UpdateAsync(person);
 
-    // The work habits kept the id of a deleted manager, and the export pointed at someone no longer in it
     public async Task<int> DeleteAsync(Person person)
     {
-        var deleted = 0;
+        if (await TakeAsync(person).ConfigureAwait(false) is not { } change)
+            return 0;
+
+        await change.ForgetAsync().ConfigureAwait(false);
+        return 1;
+    }
+
+    // The work habits kept the id of a deleted manager, and the export pointed at someone no longer in it
+    public async Task<UndoableChange?> TakeAsync(Person person)
+    {
+        Person? taken = null;
+        var wasManager = false;
         await db.RunInTransactionAsync(conn =>
         {
-            conn.Execute("UPDATE WorkHabits SET ManagerId = 0 WHERE ManagerId = ?", person.Id);
-            deleted = conn.Delete(person);
-        }).ConfigureAwait(false);
-        return deleted;
+            taken = conn.Find<Person>(person.Id);
+            if (taken is null)
+                return;
+
+            wasManager = conn.Execute("UPDATE WorkHabits SET ManagerId = 0 WHERE ManagerId = ?", person.Id) > 0;
+            conn.Delete(taken);
+        });
+
+        return taken is { } row ? new UndoableChange(() => PutBackAsync(row, wasManager)) : null;
+    }
+
+    private async Task<bool> PutBackAsync(Person person, bool wasManager)
+    {
+        var isBack = false;
+        await db.RunInTransactionAsync(conn =>
+        {
+            isBack = RowRestore.PutBack(conn, person, person.Id);
+            if (isBack && wasManager)
+                RowRestore.PutBackManager(conn, person.Id);
+        });
+        return isBack;
     }
 }

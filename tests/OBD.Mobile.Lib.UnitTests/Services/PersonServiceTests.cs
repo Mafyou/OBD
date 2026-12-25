@@ -91,4 +91,86 @@ public class PersonServiceTests
 
         (await new WorkHabitsService(db).GetAsync())!.ManagerId.ShouldBe(manager.Id);
     }
+
+    [Fact]
+    public async Task TakeAsync_ShouldDeleteThePerson_AndBringThemBackAsTheyWere()
+    {
+        var db = await TestDatabaseHelper.CreateCleanDatabaseContextAsync();
+        var (sector, _, person) = await TestDatabaseHelper.SeedBasicDataAsync(db);
+        var service = new PersonService(db);
+
+        var change = await service.TakeAsync(person);
+        var whileDeleted = await service.GetAsync(person.Id);
+        var takenBack = await change.ShouldNotBeNull().TakeBackAsync();
+
+        whileDeleted.ShouldBeNull();
+        takenBack.ShouldBeTrue();
+        var back = (await service.GetAsync(person.Id)).ShouldNotBeNull();
+        back.Name.ShouldBe("Alice Martin");
+        back.Position.ShouldBe("Developer");
+        back.SectorId.ShouldBe(sector.Id);
+        back.Memo.ShouldBe("Main contact");
+        (await service.GetAllAsync()).Count.ShouldBe(1);
+    }
+
+    [Fact]
+    public async Task TakeAsync_ShouldMakeThePersonTheManagerAgain_WhenTakenBack()
+    {
+        var db = await TestDatabaseHelper.CreateCleanDatabaseContextAsync();
+        var (_, _, person) = await TestDatabaseHelper.SeedBasicDataAsync(db);
+        _ = await db.InsertAsync(new WorkHabits { RegularMeetings = "Daily", ManagerId = person.Id });
+        var service = new PersonService(db);
+
+        var change = await service.TakeAsync(person);
+        var managerWhileDeleted = (await new WorkHabitsService(db).GetAsync())!.ManagerId;
+        _ = await change.ShouldNotBeNull().TakeBackAsync();
+
+        managerWhileDeleted.ShouldBe(0);
+        var habits = (await new WorkHabitsService(db).GetAsync()).ShouldNotBeNull();
+        habits.ManagerId.ShouldBe(person.Id);
+        habits.RegularMeetings.ShouldBe("Daily");
+    }
+
+    [Fact]
+    public async Task TakeAsync_ShouldLeaveTheManagerChosenSince_WhenTakenBack()
+    {
+        var db = await TestDatabaseHelper.CreateCleanDatabaseContextAsync();
+        var (_, _, person) = await TestDatabaseHelper.SeedBasicDataAsync(db);
+        var other = new Person { Name = "Bruno" };
+        _ = await db.InsertAsync(other);
+        _ = await db.InsertAsync(new WorkHabits { ManagerId = person.Id });
+        var service = new PersonService(db);
+
+        var change = await service.TakeAsync(person);
+        var habits = (await new WorkHabitsService(db).GetAsync())!;
+        habits.ManagerId = other.Id;
+        await new WorkHabitsService(db).SaveAsync(habits);
+        _ = await change.ShouldNotBeNull().TakeBackAsync();
+
+        (await new WorkHabitsService(db).GetAsync())!.ManagerId.ShouldBe(other.Id);
+    }
+
+    [Fact]
+    public async Task TakeAsync_ShouldLeaveTheManagerAlone_WhenThePersonWasNotIt()
+    {
+        var db = await TestDatabaseHelper.CreateCleanDatabaseContextAsync();
+        var (_, _, person) = await TestDatabaseHelper.SeedBasicDataAsync(db);
+        _ = await db.InsertAsync(new WorkHabits { ManagerId = 0 });
+        var service = new PersonService(db);
+
+        var change = await service.TakeAsync(person);
+        _ = await change.ShouldNotBeNull().TakeBackAsync();
+
+        (await new WorkHabitsService(db).GetAsync())!.ManagerId.ShouldBe(0);
+    }
+
+    [Fact]
+    public async Task TakeAsync_ShouldGiveNothingToTakeBack_ForAPersonWhoDoesNotExist()
+    {
+        var db = await TestDatabaseHelper.CreateCleanDatabaseContextAsync();
+
+        var change = await new PersonService(db).TakeAsync(new Person { Id = 404 });
+
+        change.ShouldBeNull();
+    }
 }

@@ -26,6 +26,13 @@ namespace OBD.Mobile.Views
         }
     }
 
+    public static class PhotoSource
+    {
+        public static Task<Stream?> TakeAsync() => AppPlatform.TakeNotePhoto();
+
+        public static Task<Stream?> PickAsync() => AppPlatform.PickNotePhoto();
+    }
+
     public static class AppColors
     {
         public static Color Get(string key, Color fallback) => fallback;
@@ -40,6 +47,8 @@ namespace OBD.Mobile.Pages.Notes
     public sealed class NoteDetailPage;
 
     public sealed class SketchDetailsPage;
+
+    public sealed class PhotoPage;
 }
 
 namespace OBD.Mobile.Pages.Persons

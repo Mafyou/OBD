@@ -19,5 +19,10 @@ public class SearchResultTests
         result.Id.ShouldBe(42);
         result.SectorId.ShouldBe(7);
         result.NoteType.ShouldBe(TypeNote.Sketch);
+        result.IsSensitive.ShouldBeFalse();
     }
+
+    [Fact]
+    public void IsSensitive_ShouldMarkANoteFoundAmongTheSensitiveOnes() =>
+        new SearchResult(ResultType.Note, "Paie", string.Empty, 3, 1, TypeNote.Text, IsSensitive: true).IsSensitive.ShouldBeTrue();
 }

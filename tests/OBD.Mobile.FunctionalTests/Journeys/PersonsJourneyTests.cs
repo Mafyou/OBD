@@ -120,4 +120,40 @@ public class PersonsJourneyTests
         (await app.Get<IPersonService>().GetAsync(thomas.Id)).ShouldBeNull();
         AppPlatform.Routes.ShouldBe(["..", ".."]);
     }
+
+    [Fact]
+    public async Task DeletedColleague_ShouldComeBackInTheList_AndAsTheManager_WhenTheUserTapsUndoOnTheToast()
+    {
+        // Arrange
+        using var app = new AppSession();
+        var support = new Sector { Name = "Support" };
+        _ = await app.Get<ISectorService>().InsertAsync(support);
+        var nadia = new Person { Name = "Nadia Haddad", Position = "Agent N2", SectorId = support.Id, Memo = "Clients historiques" };
+        _ = await app.Get<IPersonService>().InsertAsync(nadia);
+        await app.Get<IWorkHabitsService>().SaveAsync(new WorkHabits { RegularMeetings = "Daily 9h30", ManagerId = nadia.Id });
+        var persons = app.Get<PersonsViewModel>();
+        await persons.LoadCommand.ExecuteAsync(null);
+        var details = app.Get<PersonDetailsViewModel>();
+        details.PersonId = nadia.Id;
+        await Eventually.HappensAsync(() => !details.IsNew, "the colleague to load");
+
+        // Act
+        await details.DeleteCommand.ExecuteAsync(null);
+        var toast = app.UndoToast;
+        await persons.LoadCommand.ExecuteAsync(null);
+        var listedWhileDeleted = persons.Persons.Count;
+        var undone = await app.TapUndoAsync();
+        await Eventually.HappensAsync(() => persons.Persons.Count is 1 && !persons.IsLoading, "the colleague back in the list");
+
+        // Assert
+        toast.ShouldBe(AppResources.GetString("Undo_PersonDeleted"));
+        listedWhileDeleted.ShouldBe(0);
+        undone.ShouldBeTrue();
+        var back = persons.Persons.ShouldHaveSingleItem();
+        back.Id.ShouldBe(nadia.Id);
+        back.Name.ShouldBe("Nadia Haddad");
+        back.Memo.ShouldBe("Clients historiques");
+        back.SectorAndPosition.ShouldBe("Support - Agent N2");
+        (await app.Get<IWorkHabitsService>().GetAsync()).ShouldNotBeNull().ManagerId.ShouldBe(nadia.Id);
+    }
 }

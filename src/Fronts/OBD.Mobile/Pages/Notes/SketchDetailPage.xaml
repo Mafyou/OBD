@@ -176,6 +176,14 @@
                             BackgroundColor="{StaticResource AccentPrimary}"
                             TextColor="{StaticResource BackgroundPrimary}"
                             CornerRadius="12" />
+                    <Button Text="{strings:Translate Move_Action}"
+                            SemanticProperties.Hint="{strings:Translate Move_Hint}"
+                            Command="{Binding MoveCommand}"
+                            IsVisible="{Binding IsNew, Converter={StaticResource InvertedBool}}"
+                            BackgroundColor="{StaticResource BackgroundSurface}"
+                            TextColor="{StaticResource TextPrimary}"
+                            CornerRadius="12"
+                            HeightRequest="48" />
                     <Button Text="{strings:Translate Common_Delete}"
                             Clicked="OnDeleteClicked"
                             IsVisible="{Binding IsNew, Converter={StaticResource InvertedBool}}"

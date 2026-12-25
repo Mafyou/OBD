@@ -22,6 +22,7 @@ public partial class NoteDetailPage : ContentPage
         // A popup over the page makes it disappear, which ends the subscription: listen again once it is closed
         _vm.ContentRendered -= RenderHashtags;
         _vm.ContentRendered += RenderHashtags;
+        _vm.FollowUndo();
     }
 
     protected override void OnNavigatedTo(NavigatedToEventArgs args)
@@ -35,13 +36,14 @@ public partial class NoteDetailPage : ContentPage
     {
         base.OnDisappearing();
         _vm.ContentRendered -= RenderHashtags;
+        _vm.StopFollowingUndo();
     }
 
     private async void OnDeleteClicked(object? sender, EventArgs e)
     {
         var popup = new ConfirmPopup(
             AppResources.GetString("NoteDetail_DeleteTitle"),
-            AppResources.GetString("Common_IrreversibleAction"),
+            AppResources.GetString("Common_UndoableDeletion"),
             confirmText: AppResources.GetString("Common_Delete"),
             isDanger: true);
         var result = await Dialogs.ConfirmAsync(popup);

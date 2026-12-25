@@ -16,6 +16,9 @@ public static class PagesViewModelsExtension
             services.AddSingletonWithShellRoute<NotesSectorPage, NotesSectorViewModel>(nameof(NotesSectorPage));
             services.AddTransientWithShellRoute<NoteDetailPage, NoteDetailViewModel>(nameof(NoteDetailPage));
             services.AddTransientWithShellRoute<SketchDetailsPage, SketchDetailsViewModel>(nameof(SketchDetailsPage));
+            // No view model: it only shows the photo it is given
+            services.AddTransient<PhotoPage>();
+            Routing.RegisterRoute(nameof(PhotoPage), typeof(PhotoPage));
             services.AddSingletonWithShellRoute<SearchPage, SearchViewModel>(nameof(SearchPage));
             services.AddSingletonWithShellRoute<ParametersPage, ParametersViewModel>(nameof(ParametersPage));
             services.AddSingletonWithShellRoute<SensitiveNotesPage, SensitiveNotesViewModel>(nameof(SensitiveNotesPage));

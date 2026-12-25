@@ -1,7 +1,7 @@
 namespace OBD.Mobile.ViewModels;
 
 [QueryProperty(nameof(PersonId), "id")]
-public partial class PersonDetailsViewModel(IPersonService personService, ISectorService sectorService) : ObservableObject
+public partial class PersonDetailsViewModel(IPersonService personService, ISectorService sectorService, IUndoService undoService) : ObservableObject
 {
     [ObservableProperty]
     public partial Person Person { get; set; } = new();
@@ -78,7 +78,9 @@ public partial class PersonDetailsViewModel(IPersonService personService, ISecto
     [RelayCommand]
     private async Task DeleteAsync(CancellationToken stoppingToken)
     {
-        await personService.DeleteAsync(Person);
+        var deletion = await personService.TakeAsync(Person);
         await Shell.Current.GoToAsync("..");
+        // Said over the list the person left, with the way back
+        await undoService.OfferAsync(AppResources.GetString("Undo_PersonDeleted"), deletion);
     }
 }

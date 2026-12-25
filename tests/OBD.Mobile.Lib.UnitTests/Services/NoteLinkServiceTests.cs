@@ -65,4 +65,106 @@ public class NoteLinkServiceTests
         deleteCount.ShouldBe(1);
         afterDelete.ShouldBeEmpty();
     }
+
+    [Fact]
+    public async Task TakeAsync_ShouldRemoveTheLink_AndBringItBack()
+    {
+        var db = await TestDatabaseHelper.CreateCleanDatabaseContextAsync();
+        var note = new Note { Content = "Voir #plan" };
+        var sketch = new Note { Type = TypeNote.Sketch, Title = "Plan" };
+        _ = await db.InsertAsync(note);
+        _ = await db.InsertAsync(sketch);
+        var service = new NoteLinkService(db);
+        var link = new NoteLink { NoteId = note.Id, Word = "plan", SketchId = sketch.Id };
+        _ = await service.InsertAsync(link);
+
+        var change = await service.TakeAsync(link);
+        var whileRemoved = await service.GetByNoteAsync(note.Id);
+        var takenBack = await change.ShouldNotBeNull().TakeBackAsync();
+
+        whileRemoved.ShouldBeEmpty();
+        takenBack.ShouldBeTrue();
+        var back = (await service.GetByNoteAsync(note.Id)).ShouldHaveSingleItem();
+        back.Id.ShouldBe(link.Id);
+        back.Word.ShouldBe("plan");
+        back.SketchId.ShouldBe(sketch.Id);
+    }
+
+    [Fact]
+    public async Task TakeAsync_ShouldNotBringTheLinkBack_WhenItsSketchWasDeletedSince()
+    {
+        var db = await TestDatabaseHelper.CreateCleanDatabaseContextAsync();
+        var note = new Note { Content = "Voir #plan" };
+        var sketch = new Note { Type = TypeNote.Sketch, Title = "Plan" };
+        _ = await db.InsertAsync(note);
+        _ = await db.InsertAsync(sketch);
+        var service = new NoteLinkService(db);
+        var link = new NoteLink { NoteId = note.Id, Word = "plan", SketchId = sketch.Id };
+        _ = await service.InsertAsync(link);
+
+        var change = await service.TakeAsync(link);
+        _ = await db.DeleteAsync(sketch);
+        var takenBack = await change.ShouldNotBeNull().TakeBackAsync();
+
+        takenBack.ShouldBeFalse();
+        (await service.GetByNoteAsync(note.Id)).ShouldBeEmpty();
+    }
+
+    [Fact]
+    public async Task TakeAsync_ShouldGiveNothingToTakeBack_ForALinkThatDoesNotExist()
+    {
+        var db = await TestDatabaseHelper.CreateCleanDatabaseContextAsync();
+
+        var change = await new NoteLinkService(db).TakeAsync(new NoteLink { Id = 404 });
+
+        change.ShouldBeNull();
+    }
+
+    [Theory]
+    [InlineData("plan", "plan")]
+    [InlineData("Équipe", "équipe")]
+    public async Task TakeAsync_ShouldNotBringTheLinkBack_WhenItsWordWasLinkedAgainSince(string word, string wordLinkedAgain)
+    {
+        var db = await TestDatabaseHelper.CreateCleanDatabaseContextAsync();
+        var note = new Note { Content = $"Voir #{word}" };
+        var first = new Note { Type = TypeNote.Sketch, Title = "A" };
+        var second = new Note { Type = TypeNote.Sketch, Title = "B" };
+        _ = await db.InsertAsync(note);
+        _ = await db.InsertAsync(first);
+        _ = await db.InsertAsync(second);
+        var link = new NoteLink { NoteId = note.Id, Word = word, SketchId = first.Id };
+        _ = await db.InsertAsync(link);
+        var service = new NoteLinkService(db);
+
+        var change = (await service.TakeAsync(link)).ShouldNotBeNull();
+        _ = await service.InsertAsync(new NoteLink { NoteId = note.Id, Word = wordLinkedAgain, SketchId = second.Id });
+        var takenBack = await change.TakeBackAsync();
+
+        takenBack.ShouldBeFalse();
+        (await service.GetByNoteAsync(note.Id)).ShouldHaveSingleItem().SketchId.ShouldBe(second.Id);
+    }
+
+    [Fact]
+    public async Task TakeAsync_ShouldBringTheLinkBack_WhenAnotherWordOrAnotherNoteWasLinkedSince()
+    {
+        var db = await TestDatabaseHelper.CreateCleanDatabaseContextAsync();
+        var note = new Note { Content = "Voir #plan et #charte" };
+        var other = new Note { Content = "Voir #plan" };
+        var sketch = new Note { Type = TypeNote.Sketch, Title = "A" };
+        _ = await db.InsertAsync(note);
+        _ = await db.InsertAsync(other);
+        _ = await db.InsertAsync(sketch);
+        var link = new NoteLink { NoteId = note.Id, Word = "plan", SketchId = sketch.Id };
+        _ = await db.InsertAsync(link);
+        var service = new NoteLinkService(db);
+
+        var change = (await service.TakeAsync(link)).ShouldNotBeNull();
+        _ = await service.InsertAsync(new NoteLink { NoteId = note.Id, Word = "charte", SketchId = sketch.Id });
+        _ = await service.InsertAsync(new NoteLink { NoteId = other.Id, Word = "plan", SketchId = sketch.Id });
+        var takenBack = await change.TakeBackAsync();
+
+        takenBack.ShouldBeTrue();
+        (await service.GetByNoteAsync(note.Id)).Select(l => l.Word).ShouldBe(["plan", "charte"], ignoreOrder: true);
+        (await service.GetByNoteAsync(other.Id)).ShouldHaveSingleItem();
+    }
 }

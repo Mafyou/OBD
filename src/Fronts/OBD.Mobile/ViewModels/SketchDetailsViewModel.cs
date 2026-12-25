@@ -1,6 +1,6 @@
 namespace OBD.Mobile.ViewModels;
 
-public partial class SketchDetailsViewModel(INoteService noteService) : ObservableObject, IQueryAttributable
+public partial class SketchDetailsViewModel(INoteService noteService, ISectorService sectorService, IUndoService undoService) : ObservableObject, IQueryAttributable
 {
     [ObservableProperty]
     public partial Note Note { get; set; } = new();
@@ -178,10 +178,20 @@ public partial class SketchDetailsViewModel(INoteService noteService) : Observab
         CurrentImage = ImageSource.FromStream(() => new MemoryStream(bytes));
     }
 
+    /// <summary>To another sector, at once: the drawing in progress stays on screen, unsaved as before.</summary>
+    [RelayCommand]
+    private async Task MoveAsync(CancellationToken stoppingToken)
+    {
+        if (!IsNew)
+            await NoteMove.AskAsync(Note, sectorService, noteService, undoService, "Undo_VisualMovedFormat");
+    }
+
     [RelayCommand]
     private async Task DeleteAsync(CancellationToken stoppingToken)
     {
-        await noteService.DeleteAsync(Note);
+        var deletion = await noteService.TakeAsync(Note.Id);
         await Shell.Current.GoToAsync("..");
+        // Said over the list the visual left, with the way back
+        await undoService.OfferAsync(AppResources.GetString("Undo_VisualDeleted"), deletion);
     }
 }

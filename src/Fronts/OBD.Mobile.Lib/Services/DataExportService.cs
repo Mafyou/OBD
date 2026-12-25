@@ -1,13 +1,14 @@
 namespace OBD.Mobile.Lib.Services;
 
-public class DataExportService(DatabaseContext db) : IDataExportService
+public class DataExportService(DatabaseContext db, INotePhotoStore photos) : IDataExportService
 {
     public const string DataFileName = "obd-data.json";
     public const string ImageFolder = "sketches";
+    public const string PhotoFolder = "photos";
 
     // 0 is TypeNote.Text, stored as a number: only a text note keeps its content in the list
     private const string NoteColumnsWithoutImages =
-        "SELECT Id, SectorId, Type, Title, CASE WHEN Type = 0 THEN Content ELSE '' END AS Content, Keywords, IsSensitive, CreatedAt FROM Note";
+        "SELECT Id, SectorId, Type, Title, CASE WHEN Type = 0 THEN Content ELSE '' END AS Content, Keywords, IsSensitive, CreatedAt, Photo FROM Note";
 
     // Accents stay readable in the file instead of becoming é
     private static readonly DataExportJsonContext Json = new(new JsonSerializerOptions
@@ -46,7 +47,8 @@ public class DataExportService(DatabaseContext db) : IDataExportService
             {
                 LeftOut => null,
                 ArchivedImage archived => ToExported(note, image: archived.Path, content: string.Empty),
-                KeptContent kept => ToExported(note, image: null, content: kept.Content),
+                // A note with a photo: its words in the data file, its photo beside it in the archive
+                KeptContent kept => ToExported(note, image: await WritePhotoAsync(archive, note, stoppingToken).ConfigureAwait(false), content: kept.Content),
                 null => throw new UnreachableException(),
             };
             if (exportedNote is { } included)
@@ -96,6 +98,24 @@ public class DataExportService(DatabaseContext db) : IDataExportService
         note.Keywords,
         note.IsSensitive,
         note.CreatedAt);
+
+    /// <summary>Writes the photo of a note as a file of its own; its path in the archive, null for a note without one.</summary>
+    private async Task<string?> WritePhotoAsync(ZipArchive archive, Note note, CancellationToken stoppingToken)
+    {
+        if (photos.OpenRead(note.Photo) is not { } photo)
+            return null;
+
+        await using (photo)
+        {
+            var path = $"{PhotoFolder}/{note.Id}{Path.GetExtension(note.Photo)}";
+
+            // Already compressed
+            var entry = archive.CreateEntry(path, CompressionLevel.NoCompression);
+            await using var stream = await entry.OpenAsync(stoppingToken).ConfigureAwait(false);
+            await photo.CopyToAsync(stream, stoppingToken).ConfigureAwait(false);
+            return path;
+        }
+    }
 
     /// <summary>
     /// Writes the image of a sketch as a file of its own, or tells why there is none: the note is left out, or it holds

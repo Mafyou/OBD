@@ -435,4 +435,378 @@ public class NotesJourneyTests
         await page.SaveAsync(drawing);
         return page.Note;
     }
+
+    [Fact]
+    public async Task DeletedNote_ShouldComeBackAsItWas_WhenTheUserTapsUndoOnTheToast()
+    {
+        // Arrange
+        using var app = new AppSession();
+        var sector = await AddSectorAsync(app, "Design");
+        var sketch = await DrawSketchAsync(app, sector, "Charte");
+        var note = OpenNote(app, noteId: 0, sector.Id);
+        note.Note.Title = "Couleurs";
+        note.Note.Content = "Voir #charte";
+        note.Note.Keywords = "couleurs";
+        await note.SaveCommand.ExecuteAsync(null);
+        AppPlatform.ChooseAnswer = (_, choices) => choices.Single();
+        await note.TapHashtagAsync("charte");
+        var written = (await app.Get<INoteService>().GetAsync(note.Note.Id)).ShouldNotBeNull();
+        var notesOfSector = await OpenSectorAsync(app, sector);
+
+        // Act
+        await note.DeleteCommand.ExecuteAsync(null);
+        var toast = app.UndoToast;
+        notesOfSector.SectorId = sector.Id;
+        await Eventually.HappensAsync(() => notesOfSector.Notes.Count is 1 && !notesOfSector.IsLoading, "the list without the note");
+        var undone = await app.TapUndoAsync();
+        await Eventually.HappensAsync(() => notesOfSector.Notes.Count is 2 && !notesOfSector.IsLoading, "the note back in the list");
+
+        // Assert
+        toast.ShouldBe(AppResources.GetString("Undo_NoteDeleted"));
+        undone.ShouldBeTrue();
+        app.UndoToast.ShouldBeNull();
+        var back = (await app.Get<INoteService>().GetAsync(written.Id)).ShouldNotBeNull();
+        back.Title.ShouldBe("Couleurs");
+        back.Content.ShouldBe("Voir #charte");
+        back.Keywords.ShouldBe("couleurs");
+        back.SectorId.ShouldBe(sector.Id);
+        back.IsSensitive.ShouldBeFalse();
+        back.CreatedAt.ShouldBe(written.CreatedAt);
+        (await app.Get<INoteLinkService>().GetByNoteAsync(written.Id)).ShouldHaveSingleItem().SketchId.ShouldBe(sketch.Id);
+    }
+
+    [Fact]
+    public async Task DeletedSensitiveNote_ShouldComeBackAmongTheSensitiveOnes_AndTheToastShouldNotNameIt()
+    {
+        // Arrange
+        using var app = new AppSession();
+        var sector = await AddSectorAsync(app, "Management");
+        var salaries = new Note { SectorId = sector.Id, Title = "Salaires", Content = "Grille 2026" };
+        _ = await app.Get<INoteService>().InsertAsync(salaries);
+        await MarkSensitiveAsync(app, salaries);
+        var sensitive = app.Get<SensitiveNotesViewModel>();
+        await sensitive.LoadCommand.ExecuteAsync(null);
+        var note = OpenNote(app, salaries.Id, sector.Id);
+        await Eventually.HappensAsync(() => note.IsViewMode, "the note to load");
+
+        // Act
+        await note.DeleteCommand.ExecuteAsync(null);
+        var toast = app.UndoToast.ShouldNotBeNull();
+        await sensitive.LoadCommand.ExecuteAsync(null);
+        var listedWhileDeleted = sensitive.Notes.Count;
+        _ = await app.TapUndoAsync();
+        await Eventually.HappensAsync(() => sensitive.Notes.Count is 1, "the note back among the sensitive ones");
+
+        // Assert
+        toast.ShouldNotContain("Salaires");
+        toast.ShouldNotContain("Grille");
+        listedWhileDeleted.ShouldBe(0);
+        sensitive.Notes.ShouldHaveSingleItem().Id.ShouldBe(salaries.Id);
+        (await OpenSectorAsync(app, sector)).Notes.ShouldBeEmpty();
+    }
+
+    [Fact]
+    public async Task DeletedNote_ShouldStayDeleted_OnceTheToastIsGone()
+    {
+        // Arrange
+        using var app = new AppSession();
+        var sector = await AddSectorAsync(app, "Produit");
+        var existing = new Note { SectorId = sector.Id, Content = "Specs" };
+        _ = await app.Get<INoteService>().InsertAsync(existing);
+        var note = OpenNote(app, existing.Id, sector.Id);
+        await Eventually.HappensAsync(() => note.IsViewMode, "the note to load");
+
+        // Act
+        await note.DeleteCommand.ExecuteAsync(null);
+        await app.LetUndoToastGoAsync();
+        var undone = await app.TapUndoAsync();
+
+        // Assert
+        undone.ShouldBeFalse();
+        (await app.Get<INoteService>().GetAsync(existing.Id)).ShouldBeNull();
+    }
+
+    [Fact]
+    public async Task RemovedLink_ShouldComeBack_WhenTheUserTapsUndoOnTheToast()
+    {
+        // Arrange
+        using var app = new AppSession();
+        var sector = await AddSectorAsync(app, "Design");
+        var sketch = await DrawSketchAsync(app, sector, "Maquette");
+        var note = OpenNote(app, noteId: 0, sector.Id);
+        note.Note.Content = "Voir #maquette";
+        await note.SaveCommand.ExecuteAsync(null);
+        AppPlatform.ChooseAnswer = (_, choices) => choices.Single();
+        await note.TapHashtagAsync("maquette");
+        note.FollowUndo();
+
+        // Act
+        await note.RemoveLinkCommand.ExecuteAsync(note.Links.Single());
+        var toast = app.UndoToast;
+        var linksWhileRemoved = note.Links.Count;
+        _ = await app.TapUndoAsync();
+        await Eventually.HappensAsync(() => note.HasLinks, "the link back under the note");
+
+        // Assert
+        toast.ShouldBe(AppResources.GetString("Undo_LinkRemoved"));
+        linksWhileRemoved.ShouldBe(0);
+        var link = note.Links.ShouldHaveSingleItem();
+        link.Word.ShouldBe("maquette");
+        link.SketchId.ShouldBe(sketch.Id);
+        link.LinkedTitle.ShouldBe("✏ Maquette");
+    }
+
+    [Fact]
+    public async Task MovedNote_ShouldChangeSector_AndComeBack_WhenTheUserTapsUndoOnTheToast()
+    {
+        // Arrange
+        using var app = new AppSession();
+        var design = await AddSectorAsync(app, "Design");
+        var product = await AddSectorAsync(app, "Produit");
+        _ = await AddSectorAsync(app, "RH");
+        var existing = new Note { SectorId = design.Id, Title = "Rituels", Content = "Démo le jeudi" };
+        _ = await app.Get<INoteService>().InsertAsync(existing);
+        var written = (await app.Get<INoteService>().GetAsync(existing.Id)).ShouldNotBeNull();
+        var note = OpenNote(app, existing.Id, design.Id);
+        await Eventually.HappensAsync(() => note.IsViewMode, "the note to load");
+        note.EditCommand.Execute(null);
+        AppPlatform.ChooseAnswer = (_, choices) => choices.Single(choice => choice == "Produit");
+
+        // Act
+        await note.MoveCommand.ExecuteAsync(null);
+        var toast = app.UndoToast;
+        var sectorOnScreen = note.Note.SectorId;
+        var leftSector = (await OpenSectorAsync(app, design)).Notes.Count;
+        var newSector = (await OpenSectorAsync(app, product)).Notes.Select(n => n.Id).ToList();
+        var undone = await app.TapUndoAsync();
+
+        // Assert
+        var offered = AppPlatform.ChoicesShown.ShouldHaveSingleItem();
+        offered.Title.ShouldBe(AppResources.GetString("Move_Title"));
+        offered.Choices.ShouldBe(["Produit", "RH"]);
+        toast.ShouldBe(AppResources.GetString("Undo_NoteMovedFormat", "Produit"));
+        sectorOnScreen.ShouldBe(product.Id);
+        leftSector.ShouldBe(0);
+        newSector.ShouldBe([existing.Id]);
+        undone.ShouldBeTrue();
+        note.Note.SectorId.ShouldBe(design.Id);
+        var back = (await app.Get<INoteService>().GetAsync(existing.Id)).ShouldNotBeNull();
+        back.SectorId.ShouldBe(design.Id);
+        back.Title.ShouldBe("Rituels");
+        back.Content.ShouldBe("Démo le jeudi");
+        back.CreatedAt.ShouldBe(written.CreatedAt);
+        (await OpenSectorAsync(app, product)).Notes.ShouldBeEmpty();
+    }
+
+    [Fact]
+    public async Task MovedNote_ShouldStayInItsNewSector_WhenItIsSavedAfterwards()
+    {
+        // Arrange
+        using var app = new AppSession();
+        var design = await AddSectorAsync(app, "Design");
+        var product = await AddSectorAsync(app, "Produit");
+        var existing = new Note { SectorId = design.Id, Content = "Démo le jeudi" };
+        _ = await app.Get<INoteService>().InsertAsync(existing);
+        var note = OpenNote(app, existing.Id, design.Id);
+        await Eventually.HappensAsync(() => note.IsViewMode, "the note to load");
+        note.EditCommand.Execute(null);
+        AppPlatform.ChooseAnswer = (_, choices) => choices.Single();
+
+        // Act: the text typed before the move is saved after it
+        note.Note.Content = "Démo le vendredi";
+        await note.MoveCommand.ExecuteAsync(null);
+        await note.SaveCommand.ExecuteAsync(null);
+
+        // Assert
+        var saved = (await app.Get<INoteService>().GetAsync(existing.Id)).ShouldNotBeNull();
+        saved.SectorId.ShouldBe(product.Id);
+        saved.Content.ShouldBe("Démo le vendredi");
+    }
+
+    [Fact]
+    public async Task MovedSensitiveNote_ShouldStaySensitive_AndTheToastShouldOnlyNameTheSector()
+    {
+        // Arrange
+        using var app = new AppSession();
+        var management = await AddSectorAsync(app, "Management");
+        var hr = await AddSectorAsync(app, "RH");
+        var salaries = new Note { SectorId = management.Id, Title = "Salaires", Content = "Grille 2026" };
+        _ = await app.Get<INoteService>().InsertAsync(salaries);
+        await MarkSensitiveAsync(app, salaries);
+        var note = OpenNote(app, salaries.Id, management.Id);
+        await Eventually.HappensAsync(() => note.IsViewMode, "the note to load");
+        AppPlatform.ChooseAnswer = (_, choices) => choices.Single();
+
+        // Act
+        await note.MoveCommand.ExecuteAsync(null);
+
+        // Assert
+        app.UndoToast.ShouldBe(AppResources.GetString("Undo_NoteMovedFormat", "RH"));
+        var moved = (await app.Get<INoteService>().GetAsync(salaries.Id)).ShouldNotBeNull();
+        moved.SectorId.ShouldBe(hr.Id);
+        moved.IsSensitive.ShouldBeTrue();
+        (await OpenSectorAsync(app, hr)).Notes.ShouldBeEmpty();
+    }
+
+    [Fact]
+    public async Task Move_ShouldChangeNothing_WhenTheUserCancelsTheChoice()
+    {
+        // Arrange
+        using var app = new AppSession();
+        var design = await AddSectorAsync(app, "Design");
+        _ = await AddSectorAsync(app, "Produit");
+        var existing = new Note { SectorId = design.Id, Content = "Démo le jeudi" };
+        _ = await app.Get<INoteService>().InsertAsync(existing);
+        var note = OpenNote(app, existing.Id, design.Id);
+        await Eventually.HappensAsync(() => note.IsViewMode, "the note to load");
+        AppPlatform.ChooseAnswer = (_, _) => AppResources.GetString("Common_Cancel");
+
+        // Act
+        await note.MoveCommand.ExecuteAsync(null);
+
+        // Assert
+        AppPlatform.ChoicesShown.Count.ShouldBe(1);
+        app.UndoToast.ShouldBeNull();
+        note.Note.SectorId.ShouldBe(design.Id);
+        (await app.Get<INoteService>().GetAsync(existing.Id)).ShouldNotBeNull().SectorId.ShouldBe(design.Id);
+    }
+
+    [Fact]
+    public async Task Move_ShouldSayThereIsNoOtherSector_WhenTheNotebookHasOnlyOne()
+    {
+        // Arrange
+        using var app = new AppSession();
+        var design = await AddSectorAsync(app, "Design");
+        var existing = new Note { SectorId = design.Id, Content = "Démo le jeudi" };
+        _ = await app.Get<INoteService>().InsertAsync(existing);
+        var note = OpenNote(app, existing.Id, design.Id);
+        await Eventually.HappensAsync(() => note.IsViewMode, "the note to load");
+
+        // Act
+        await note.MoveCommand.ExecuteAsync(null);
+
+        // Assert
+        AppPlatform.Alerts.ShouldHaveSingleItem().Title.ShouldBe(AppResources.GetString("Move_NoOtherSectorTitle"));
+        AppPlatform.ChoicesShown.ShouldBeEmpty();
+        app.UndoToast.ShouldBeNull();
+    }
+
+    [Fact]
+    public async Task Move_ShouldNotBeOffered_ForANoteNotSavedYet()
+    {
+        // Arrange
+        using var app = new AppSession();
+        var design = await AddSectorAsync(app, "Design");
+        _ = await AddSectorAsync(app, "Produit");
+        var note = OpenNote(app, noteId: 0, design.Id);
+
+        // Act
+        await note.MoveCommand.ExecuteAsync(null);
+
+        // Assert
+        AppPlatform.ChoicesShown.ShouldBeEmpty();
+        AppPlatform.Alerts.ShouldBeEmpty();
+    }
+
+    private static SketchDetailsViewModel OpenSketch(AppSession app, int noteId, int sectorId)
+    {
+        var page = app.Get<SketchDetailsViewModel>();
+        page.ApplyQueryAttributes(new Dictionary<string, object> { ["noteid"] = $"{noteId}", ["sectorid"] = $"{sectorId}" });
+        return page;
+    }
+
+    [Fact]
+    public async Task LinkedVisual_DeletedFromTheNoteThenTakenBack_ShouldBeLinkedAgainOnTheNoteOnScreen()
+    {
+        // Arrange: a note on screen, and the visual one of its words leads to
+        using var app = new AppSession();
+        var sector = await AddSectorAsync(app, "Design");
+        var sketch = await DrawSketchAsync(app, sector, "Plan");
+        var note = OpenNote(app, noteId: 0, sector.Id);
+        note.Note.Content = "Voir #plan";
+        await note.SaveCommand.ExecuteAsync(null);
+        AppPlatform.ChooseAnswer = (_, choices) => choices.Single();
+        await note.TapHashtagAsync("plan");
+        var renders = 0;
+        note.ContentRendered += () => renders++;
+
+        // Act: the visual opened from the note and deleted there; back on the note, as its page does
+        note.StopFollowingUndo();
+        var visual = OpenSketch(app, sketch.Id, sector.Id);
+        await visual.DeleteCommand.ExecuteAsync(null);
+        note.FollowUndo();
+        note.ApplyQueryAttributes(new Dictionary<string, object> { ["noteid"] = $"{note.Note.Id}", ["sectorid"] = $"{sector.Id}" });
+        await Eventually.HappensAsync(() => !note.HasLinks, "the note without the link to the deleted visual");
+        var rendersWhileDeleted = renders;
+        var undone = await app.TapUndoAsync();
+        await Eventually.HappensAsync(() => note.HasLinks && renders > rendersWhileDeleted, "the link back on the note on screen");
+        await note.TapHashtagAsync("plan");
+
+        // Assert: the word leads to the visual again, and tapping it adds no second link
+        undone.ShouldBeTrue();
+        note.Links.ShouldHaveSingleItem().SketchId.ShouldBe(sketch.Id);
+        AppSession.LastRoute.ShouldBe($"{nameof(SketchDetailsPage)}?noteid={sketch.Id}&sectorid=0");
+        (await app.Get<INoteLinkService>().GetByNoteAsync(note.Note.Id)).ShouldHaveSingleItem();
+    }
+
+    [Fact]
+    public async Task Note_ShouldNoLongerFollowTheToast_OnceItsPageIsLeft()
+    {
+        // Arrange
+        using var app = new AppSession();
+        var sector = await AddSectorAsync(app, "Design");
+        _ = await DrawSketchAsync(app, sector, "Plan");
+        var note = OpenNote(app, noteId: 0, sector.Id);
+        note.Note.Content = "Voir #plan";
+        await note.SaveCommand.ExecuteAsync(null);
+        AppPlatform.ChooseAnswer = (_, choices) => choices.Single();
+        await note.TapHashtagAsync("plan");
+        note.FollowUndo();
+        var other = new Note { SectorId = sector.Id, Content = "Autre" };
+        _ = await app.Get<INoteService>().InsertAsync(other);
+
+        // Act: the page left, its text changed elsewhere since, then a deletion taken back
+        note.StopFollowingUndo();
+        note.Note.Content = "Plus de mot";
+        var renders = 0;
+        note.ContentRendered += () => renders++;
+        await app.Get<IUndoService>().OfferAsync("Note supprimée", await app.Get<INoteService>().TakeAsync(other.Id));
+        var undone = await app.TapUndoAsync();
+        await Task.Delay(100, TestContext.Current.CancellationToken);
+
+        // Assert: the links of the note were not checked against the text of a page of the past
+        undone.ShouldBeTrue();
+        renders.ShouldBe(0);
+        (await app.Get<INoteLinkService>().GetByNoteAsync(note.Note.Id)).ShouldHaveSingleItem();
+    }
+
+    [Fact]
+    public async Task RemovedLink_ShouldNotComeBack_WhenItsWordWasLinkedAgainMeanwhile()
+    {
+        // Arrange
+        using var app = new AppSession();
+        var sector = await AddSectorAsync(app, "Design");
+        var first = await DrawSketchAsync(app, sector, "Ancien plan");
+        var second = await DrawSketchAsync(app, sector, "Nouveau plan");
+        var note = OpenNote(app, noteId: 0, sector.Id);
+        note.Note.Content = "Voir #plan";
+        await note.SaveCommand.ExecuteAsync(null);
+        note.FollowUndo();
+        AppPlatform.ChooseAnswer = (_, choices) => choices.Single(c => c.Contains("Ancien"));
+        await note.TapHashtagAsync("plan");
+
+        // Act: the link removed, the word linked to another visual while the toast is still there, then « Annuler »
+        await note.RemoveLinkCommand.ExecuteAsync(note.Links.Single());
+        AppPlatform.ChooseAnswer = (_, choices) => choices.Single(c => c.Contains("Nouveau"));
+        await note.TapHashtagAsync("plan");
+        var undone = await app.TapUndoAsync();
+        await note.TapHashtagAsync("plan");
+
+        // Assert: one link for the word, the one just chosen
+        undone.ShouldBeFalse();
+        first.Id.ShouldNotBe(second.Id);
+        note.Links.ShouldHaveSingleItem().SketchId.ShouldBe(second.Id);
+        (await app.Get<INoteLinkService>().GetByNoteAsync(note.Note.Id)).ShouldHaveSingleItem().SketchId.ShouldBe(second.Id);
+        AppSession.LastRoute.ShouldBe($"{nameof(SketchDetailsPage)}?noteid={second.Id}&sectorid=0");
+    }
 }

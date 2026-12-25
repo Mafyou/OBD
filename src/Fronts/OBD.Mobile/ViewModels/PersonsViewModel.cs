@@ -1,9 +1,10 @@
 namespace OBD.Mobile.ViewModels;
 
-public partial class PersonsViewModel(IPersonService personService, ISectorService sectorService) : ObservableObject
+public partial class PersonsViewModel(IPersonService personService, ISectorService sectorService, IUndoService undoService) : ObservableObject
 {
     // Each letter typed in the filter reloads the list: only the latest load reaches the screen
     private readonly LatestRequest _latestLoad = new();
+    private bool _isFollowingUndo;
 
     [ObservableProperty]
     public partial ObservableCollection<Person> Persons { get; set; } = [];
@@ -17,6 +18,13 @@ public partial class PersonsViewModel(IPersonService personService, ISectorServi
     [RelayCommand(AllowConcurrentExecutions = true)]
     private async Task LoadAsync()
     {
+        // « Annuler » on the toast brings a person back under the list: it is read again, once it was shown
+        if (!_isFollowingUndo)
+        {
+            _isFollowingUndo = true;
+            undoService.TakenBack += () => LoadCommand.Execute(null);
+        }
+
         var stoppingToken = _latestLoad.Next();
         IsLoading = true;
 

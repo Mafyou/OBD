@@ -18,7 +18,7 @@ public partial class PersonDetailsPage : ContentPage
     {
         var popup = new ConfirmPopup(
             AppResources.GetString("PersonDetails_DeleteTitle"),
-            AppResources.GetString("Common_IrreversibleAction"),
+            AppResources.GetString("Common_UndoableDeletion"),
             confirmText: AppResources.GetString("Common_Delete"),
             isDanger: true);
         var result = await Dialogs.ConfirmAsync(popup);
